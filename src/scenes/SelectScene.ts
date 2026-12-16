@@ -13,11 +13,15 @@ export interface MatchChoice {
 
 const VIEW_W = 960;
 const VIEW_H = 540;
-const CARD_W = 230;
+const MAX_CARD_W = 230;
 const CARD_H = 290;
 const CARD_Y = 125;
 const COLOURS = [0xffd34d, 0x6fd0ff];
 const IDS = Object.keys(FIGHTERS);
+const GAP = 24;
+/** Cards shrink to fit as the roster grows. */
+const CARD_W = Math.min(MAX_CARD_W, (VIEW_W - 50 - (IDS.length - 1) * GAP) / IDS.length);
+const SHRINK = CARD_W / MAX_CARD_W;
 const FONT = 'Impact, "Arial Black", sans-serif';
 
 /** Pick a dog each, or both of them when playing the CPU. */
@@ -50,14 +54,13 @@ export class SelectScene extends Phaser.Scene {
     this.add.graphics().fillStyle(0x16202b, 0.45).fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40);
     this.frames = this.add.graphics();
 
-    const gap = 30;
-    const left = (VIEW_W - IDS.length * CARD_W - (IDS.length - 1) * gap) / 2;
+    const left = (VIEW_W - IDS.length * CARD_W - (IDS.length - 1) * GAP) / 2;
     this.cards = IDS.map((id, i) => {
-      const x = left + CARD_W / 2 + i * (CARD_W + gap);
+      const x = left + CARD_W / 2 + i * (CARD_W + GAP);
       const layer = this.add.graphics();
-      this.add.container(x, CARD_Y + 205, layer).setScale(1.25);
-      this.text(x, CARD_Y + 232, FIGHTERS[id].name, 28);
-      this.text(x, CARD_Y + 264, FIGHTERS[id].blurb, 15, '#cfe0ee', 'system-ui, sans-serif');
+      this.add.container(x, CARD_Y + 205, layer).setScale(1.25 * SHRINK);
+      this.text(x, CARD_Y + 232, FIGHTERS[id].name, 28).setScale(SHRINK);
+      this.text(x, CARD_Y + 264, FIGHTERS[id].blurb, 15, '#cfe0ee', 'system-ui, sans-serif').setScale(SHRINK);
       return { dog: new DogRenderer(layer), state: createMatch({ fighters: [id, id] }).fighters[0], x };
     });
 
@@ -117,7 +120,7 @@ export class SelectScene extends Phaser.Scene {
     const g = this.frames.clear();
     this.cards.forEach(({ dog, state, x }, i) => {
       g.fillStyle(0x1d2b3a, 0.92).fillRoundedRect(x - CARD_W / 2, CARD_Y, CARD_W, CARD_H, 16);
-      g.fillStyle(0x6db65a).fillEllipse(x, CARD_Y + 207, 150, 26);
+      g.fillStyle(0x6db65a).fillEllipse(x, CARD_Y + 207, 150 * SHRINK, 26);
       const action = shown.some((slot) => this.locked[slot] && this.cursor[slot] === i) ? 'win' : 'idle';
       state.frame = state.action === action ? state.frame + delta / 16.7 : 0;
       state.action = action;
@@ -132,7 +135,7 @@ export class SelectScene extends Phaser.Scene {
       g.strokeRoundedRect(x - CARD_W / 2 - 5 + inset, CARD_Y - 5 + inset, CARD_W + 10 - inset * 2, CARD_H + 10 - inset * 2, 18);
       this.tags[slot]
         .setText(slot === 0 ? 'P1' : this.vsCpu ? 'CPU' : 'P2')
-        .setPosition(x + (slot === 0 ? -80 : 80), CARD_Y + 26)
+        .setPosition(x + (slot === 0 ? -80 : 80) * SHRINK, CARD_Y + 26)
         .setVisible(true);
     }
 
