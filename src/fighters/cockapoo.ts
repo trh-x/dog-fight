@@ -62,7 +62,7 @@ export const cockapoo: FighterDef = {
       startup: 14, active: 1, recovery: 23,
       damage: 6, hitstun: 18, blockstun: 13, knockback: 380, hitstop: 6,
       hitbox: { x: -11, y: -11, w: 22, h: 22 },
-      projectile: { x: 38, y: 78, speed: 620, gravity: 40, bounce: 760, life: 130 },
+      projectile: { x: 48, y: 88, speed: 620, gravity: 40, bounce: 760, life: 130 },
     },
     downSpecial: {
       name: 'Sky Scamper',

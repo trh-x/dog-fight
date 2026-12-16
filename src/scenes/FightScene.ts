@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { DogRenderer } from '../render/drawDog';
+import { DogRenderer, drawBall } from '../render/drawDog';
 import { THROW_HOLD, activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
@@ -263,7 +263,12 @@ export class FightScene extends Phaser.Scene {
       const w = getDef(f.def).halfWidth * 2.3 * Math.max(0.5, 1 - (FLOOR - y) / 400);
       this.shadows.fillStyle(0x1f4a24, 0.35).fillEllipse(x, FLOOR + 2, w, 14);
       const flash = stunned && f.frame === 0 && hitstop > 0 && hitstop % 8 > 4;
-      this.dogs[i].draw(f, x, y, time, dt, flash);
+      // No ball in its mouth if one is already out: that's a fake throw.
+      const move = currentMove(f);
+      const holdingBall =
+        move?.projectile !== undefined && f.frame < move.startup &&
+        !this.state.projectiles.some((p) => p.owner === i);
+      this.dogs[i].draw(f, x, y, time, dt, flash, holdingBall);
       // Whoever is attacking is drawn in front.
       this.dogLayers[i].setDepth(f.action === 'attack' || f.action === 'throw' ? 2 : 1);
     });
@@ -281,7 +286,7 @@ export class FightScene extends Phaser.Scene {
     }
     this.particles = this.particles.filter((p) => p.life > 0);
 
-    for (const ball of this.state.projectiles) this.drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
+    for (const ball of this.state.projectiles) drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
     this.state.fighters.forEach((f) => {
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
@@ -299,8 +304,6 @@ export class FightScene extends Phaser.Scene {
         g.lineStyle(4, 0xff5a3d, 0.5 + 0.4 * Math.sin(f.frame * 0.8));
         g.strokeEllipse(f.x / U + f.facing * 12, FLOOR - 52, 150, 120);
       }
-      if (move.projectile && f.frame < move.startup)
-        this.drawBall(g, f.x / U - f.facing * 24, FLOOR - 118, 0);
     });
 
     if (!this.showBoxes) return;
@@ -315,12 +318,6 @@ export class FightScene extends Phaser.Scene {
       if (hit) box(hit, 0xff2d2d);
     }
     for (const p of this.state.projectiles) box(projectileBox(this.state, p), 0xff2d2d);
-  }
-
-  private drawBall(g: Phaser.GameObjects.Graphics, x: number, y: number, spin: number): void {
-    g.fillStyle(0x4b5a14).fillCircle(x, y, 12);
-    g.fillStyle(0xd4ee3a).fillCircle(x, y, 10);
-    g.lineStyle(2, 0xffffff).beginPath().arc(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9, 8, spin + 2.2, spin + 4.1).strokePath();
   }
 
   private drawHud(dt: number): void {

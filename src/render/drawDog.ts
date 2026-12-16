@@ -133,8 +133,9 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         else set(out ? { lean: -14, headX: -8, footFX: reach, footFY: 2, handBX: -w * 0.6, handBY: 14 } : { lean: 8, footFX: -4 });
       } else if (m.projectile) {
         set(f.frame < m.startup
-          ? { lean: -10, handFX: -w * 0.5, handFY: look.headY + 18, footFX: w * 0.6, footFY: 12 }
-          : { lean: 14, handFX: w * 0.5 + 34, handFY: s - 6, footFX: w * 0.65 });
+          // Wind the head back with the ball in its mouth, then whip it forward.
+          ? { lean: -12, headX: -12, headY: 5, sink: 5, handFY: s - 12, handBX: -w * 0.5, handBY: s - 16 }
+          : { lean: 14, headX: 16, headY: -6, handFX: w * 0.3, handFY: s - 26, handBX: -w * 0.7, handBY: s - 6, footFX: w * 0.65 });
       } else if (m.rise) {
         set(f.frame < m.startup
           ? { sink: 24, handFY: 24 }
@@ -173,7 +174,7 @@ export class DogRenderer {
 
   constructor(private g: G) {}
 
-  draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean): void {
+  draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean, holdingBall: boolean): void {
     const g = this.g;
     const look = LOOKS[f.def] ?? LOOKS.cockapoo;
     const target = poseFor(f, look, time);
@@ -189,8 +190,14 @@ export class DogRenderer {
     const spinning =
       look.face === 'curly' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
     if (spinning) drawCurlBall(g, look, time, flash);
-    else drawDog(g, look, pose, f, flash, time);
+    else drawDog(g, look, pose, f, flash, time, holdingBall);
   }
+}
+
+export function drawBall(g: G, x: number, y: number, spin: number): void {
+  g.fillStyle(0x4b5a14).fillCircle(x, y, 12);
+  g.fillStyle(0xd4ee3a).fillCircle(x, y, 10);
+  g.lineStyle(2, 0xffffff).beginPath().arc(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9, 8, spin + 2.2, spin + 4.1).strokePath();
 }
 
 function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
@@ -211,7 +218,7 @@ function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
   g.lineStyle(4, c(look.collar)).beginPath().arc(0, cy, 11, a0, a0 + 4).strokePath();
 }
 
-function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, time: number): void {
+function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, time: number, holdingBall: boolean): void {
   const c = (v: number) => (flash ? 0xffffff : v);
   const OUT = 3;
   const blob = (x: number, y: number, w: number, h: number, colour: number) => {
@@ -274,7 +281,7 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   g.lineStyle(7, c(look.collar)).lineBetween(shX - w * 0.34, shY - 8, shX + w * 0.36, shY - 6);
   g.fillStyle(c(0xffd34d)).fillCircle(shX + w * 0.28, shY, 4);
 
-  if (look.face === 'curly') curlyHead(g, look, hx, hy, blob, f, flash, wag);
+  if (look.face === 'curly') curlyHead(g, look, hx, hy, blob, f, flash, wag, holdingBall);
   else jowlyHead(g, look, hx, hy, blob, f, flash);
 
   limb(shX + w * 0.16, shY + 4, shX + p.handFX, -p.handFY, -4, look.fur);
@@ -301,7 +308,7 @@ function eye(g: G, x: number, y: number, r: number, f: FighterState): void {
   }
 }
 
-function curlyHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterState, flash: boolean, wag: number): void {
+function curlyHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterState, flash: boolean, wag: number, holdingBall: boolean): void {
   const r = look.headR;
   const c = (v: number) => (flash ? 0xffffff : v);
   // Curls: every outline first, then every fill, so they merge into one fluffy shape.
@@ -313,6 +320,11 @@ function curlyHead(g: G, look: Look, x: number, y: number, blob: Blob, f: Fighte
     g.lineStyle(2, look.shade);
     for (const [cx, cy, cr] of curls.slice(0, 4))
       g.beginPath().arc(x + cx, y + cy, cr * 0.5, 0.5, 4.2).strokePath();
+  }
+  if (holdingBall) {
+    // Lower jaw, then the ball, so the muzzle overlaps it like a proper grip.
+    blob(x + r * 0.7, y + 21, 19, 9, look.light);
+    drawBall(g, x + r * 0.78 + 8, y + 15, 0);
   }
   blob(x + r * 0.78, y + 7, 25, 19, look.light);
   blob(x + r * 0.78 + 11, y + 2, 9, 7, 0x2a1a14);
