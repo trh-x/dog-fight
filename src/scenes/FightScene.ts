@@ -4,7 +4,7 @@ import { Controls } from '../input/controls';
 import { BALL_X, DogRenderer, drawBall, pickupFrame } from '../render/drawDog';
 import { THROW_HOLD, activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
-import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
+import { TICKS_PER_SECOND, U, type FighterState, type GameEvent, type GameState, type MoveId } from '../sim/types';
 
 export const VIEW_W = 960;
 export const VIEW_H = 540;
@@ -281,6 +281,22 @@ export class FightScene extends Phaser.Scene {
     );
   }
 
+  /** The ball rolls in from behind the dog to its mouth. `t` runs from 0 to 1. */
+  private drawRollingBall(f: FighterState, t: number): void {
+    // Quick at first, then settling as it arrives.
+    const offset = (at: number) => Phaser.Math.Linear(-95, BALL_X, 1 - (1 - Math.max(0, at)) ** 2);
+    const ahead = offset(t);
+    const x = f.x / U + f.facing * ahead;
+    // Passes behind the legs, then comes out in front of the muzzle.
+    const g = ahead < 30 ? this.shadows : this.fx;
+    const y = FLOOR - 10;
+    if (t < 1) {
+      const from = f.x / U + f.facing * (offset(t - 0.3) - 14);
+      this.shadows.lineStyle(9, 0xeaf78a, 0.55).lineBetween(from, y, x, y);
+    }
+    drawBall(g, x, y, (f.facing * ahead) / 10);
+  }
+
   private drawEffects(dt: number): void {
     const g = this.fx.clear();
     const s = dt / 1000;
@@ -297,7 +313,7 @@ export class FightScene extends Phaser.Scene {
     this.state.fighters.forEach((f, i) => {
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
-      if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
+      if (this.hasBall(i) && f.frame < pickupFrame(move)) this.drawRollingBall(f, f.frame / (pickupFrame(move) - 1));
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
         // Sound waves from the bark.
         const t = f.frame - move.startup;
