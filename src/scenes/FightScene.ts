@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawChicken, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
 import { placeVictim, throwerOffset, type Placement } from '../render/throws';
 import { activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
@@ -255,14 +255,14 @@ export class FightScene extends Phaser.Scene {
         this.cameras.main.shake(180, 8 / VIEW_W, true);
       };
       if (style === 'sit' && f.frame === SIT.plonk) thud(-50);
-      if (style === 'slam' && f.frame === SLAM.impact) thud(65);
-      const bite = SLAM.bites.indexOf(f.frame);
-      if (style === 'slam' && bite >= 0) {
-        const { x, y } = this.mouths[i];
+      if (style === 'slam' && f.frame === SLAM.impact) thud(88);
+      const bonk = [...SLAM.bonks, SLAM.impact].indexOf(f.frame);
+      if (style === 'slam' && bonk >= 0) {
+        const { x } = this.mouths[i];
         this.popup
-          .setText(['squeak!', 'SQUEAK!', 'SQUEAK!!'][bite])
-          .setPosition(x + f.facing * (25 + bite * 22), y - 62 - bite * 14);
-        this.popupMs = bite === 2 ? 350 : 110;
+          .setText(['squeak!', 'squeak!', 'SQUEAK!', 'SQUEEEAK!!'][bonk])
+          .setPosition(x + f.facing * (55 + (bonk % 2) * 25), FLOOR - 120 - bonk * 10);
+        this.popupMs = bonk === 3 ? 450 : 110;
       }
     });
   }
@@ -366,6 +366,10 @@ export class FightScene extends Phaser.Scene {
       if (f.action === 'throw' && throwStyle(f) === 'tug' && this.state.fighters[1 - i].action === 'grabbed') {
         const [a, b] = [this.mouths[i], this.mouths[1 - i]];
         drawRope(g, a.x, a.y, b.x, b.y);
+      }
+      if (f.action === 'throw' && throwStyle(f) === 'slam') {
+        const { x, y } = this.mouths[i];
+        drawChicken(g, x, y, f.facing, f.frame);
       }
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;

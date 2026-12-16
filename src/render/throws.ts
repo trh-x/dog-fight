@@ -1,7 +1,7 @@
 import { currentMove } from '../sim/combat';
 import { BACK_THROW_X } from '../sim/step';
 import { U, type FighterState } from '../sim/types';
-import { DIG_PULL_FRAME, SIT, SLAM, biteForce, scruffOffset, shakeSwing, throwStyle, tippedMiddle, tugSwing, type Point, type Pose } from './drawDog';
+import { DIG_PULL_FRAME, SIT, SLAM, bonkForce, scruffOffset, shakeSwing, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -105,32 +105,32 @@ export function placeVictim(thrower: FighterState, victim: FighterState, mouth: 
       // Pulled in close, then shoved away.
       return { x: lerp(vx, tx + ahead * 48, Math.sin(t * Math.PI)), height: 14 + t * t * 46, rot: null };
     case 'slam':
-      return slammed(thrower, victim, mouth, hold);
+      return slammed(thrower, victim, hold);
   }
 }
 
-/** Held crossways in the jaws like a squeaky toy, then slammed down and bounced. */
-function slammed(thrower: FighterState, victim: FighterState, mouth: Point, hold: number): Placement {
+/** Pinned on their back and bonked with a rubber chicken, the last one hard enough to bounce them. */
+function slammed(thrower: FighterState, victim: FighterState, hold: number): Placement {
   const { frame, facing } = thrower;
-  const x = thrower.x / U + facing * (mouth.x + 16);
+  const vx = victim.x / U;
+  const pinned = thrower.x / U + facing * 88;
   if (frame >= SLAM.impact) {
     const up = (frame - SLAM.impact) / (hold - SLAM.impact);
     return {
-      x: lerp(x, victim.x / U, up),
+      x: lerp(pinned, vx, up),
       height: up * 60,
       rot: -1.5,
-      squash: lerp(0.4, 1, up),
+      squash: lerp(0.35, 1, up),
       stretch: lerp(1.25, 1, up),
     };
   }
-  const bite = biteForce(frame);
-  const squash = 1 - bite * 0.5;
-  const rot = -1.45 + Math.sin(frame * 0.5) * 0.1;
+  const fall = Math.min(1, frame / 6);
+  const bonk = bonkForce(frame);
   return {
-    x: lerp(victim.x / U, x, Math.min(1, frame / 5)),
-    height: Math.max(0, mouth.h - tippedMiddle(victim.def, rot) * squash) * Math.min(1, frame / 5),
-    rot,
-    squash,
-    stretch: 1 + bite * 0.25,
+    x: lerp(vx, pinned, fall),
+    height: 0,
+    rot: -0.2 - fall * 1.3,
+    squash: 1 - bonk * 0.35,
+    stretch: 1 + bonk * 0.12,
   };
 }

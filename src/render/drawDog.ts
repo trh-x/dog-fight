@@ -60,11 +60,18 @@ export const DIG_PULL_FRAME = 10;
 export const tugSwing = (frame: number) => Math.sin(frame * 0.55);
 /** Beats of the sitting throw: toss them over, they land, hop up, and down comes the bum. */
 export const SIT = { toss: 10, land: 19, hop: 17, plonk: 27 };
-/** Beats of the slam: a few squeaky bites, rear up, then down onto the ground. */
-export const SLAM = { bites: [8, 15, 22], rear: 26, swing: 30, impact: 33 };
-/** How hard the jaws are clamped, from 0 to 1. */
-export const biteForce = (frame: number) =>
-  Math.max(0, ...SLAM.bites.map((b) => (frame < b ? 0 : 1 - (frame - b) / 5)));
+/** Beats of the slam: a few bonks with the rubber chicken, rear up, then one big whack. */
+export const SLAM = { bonks: [8, 15, 22], rear: 26, swing: 30, impact: 33 };
+/** How far into a bonk the chicken is, from 0 (raised) to 1 (landed). */
+export const bonkForce = (frame: number) =>
+  Math.max(0, ...SLAM.bonks.map((b) => (frame === b - 1 ? 0.45 : frame < b ? 0 : 1 - (frame - b) / 5)));
+/** The angle the chicken is held at: 0 is straight ahead, positive is up. */
+function chickenAngle(frame: number): number {
+  if (frame >= SLAM.impact) return -0.75;
+  if (frame >= SLAM.swing) return 2 - ((frame - SLAM.swing) / (SLAM.impact - SLAM.swing)) * 2.75;
+  if (frame >= SLAM.rear) return 1.1 + ((frame - SLAM.rear) / (SLAM.swing - SLAM.rear)) * 0.9;
+  return 1.1 - bonkForce(frame) * 1.95;
+}
 const isSitting = (f: FighterState) =>
   f.action === 'throw' && throwStyle(f) === 'sit' && f.frame >= SIT.plonk;
 
@@ -95,9 +102,6 @@ export function scruffOffset(def: string, rot: number): Point {
   const look = LOOKS[def] ?? LOOKS.cockapoo;
   return rotatedPoint(look, rot, -look.bodyW * 0.36, look.shoulder + 10);
 }
-
-/** The height of a dog's middle once it has been tipped over by `rot`. */
-export const tippedMiddle = (def: string, rot: number) => middleHeight(LOOKS[def] ?? LOOKS.cockapoo, rot);
 
 /** Joint targets. y values here are heights above the feet. */
 export interface Pose {
@@ -226,12 +230,12 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
           : { lean: 18, headX: 10, handFX: w * 0.5 + 40, handFY: s + 6, handBX: w * 0.5 + 34, handBY: s - 8, footFX: w * 0.75 });
         break;
       }
-      // Slam: hands free, because it's all done with the jaws.
-      const bite = biteForce(f.frame);
-      const paws = { handFX: w * 0.5, handFY: s - 34, handBX: -w * 0.35, handBY: s - 34, footFX: w * 0.55, footBX: -w * 0.5 };
-      if (f.frame < SLAM.rear) set({ ...paws, lean: 4, headX: 6, headY: 5 - bite * 9, sink: 3 + bite * 5 });
+      // Slam: one paw pins them down while the jaws swing the chicken.
+      const bonk = bonkForce(f.frame);
+      const paws = { handFX: w * 0.5 + 14, handFY: 36, handBX: -w * 0.35, handBY: s - 34, footFX: w * 0.55, footBX: -w * 0.5 };
+      if (f.frame < SLAM.rear) set({ ...paws, lean: 2 + bonk * 8, headX: 2 + bonk * 8, headY: 5 - bonk * 13, sink: 3 + bonk * 4 });
       else if (f.frame < SLAM.swing) set({ ...paws, lean: -14, headX: -14, headY: 16, sink: -4 });
-      else if (held) set({ ...paws, lean: 24, headX: 18, headY: -36, sink: 14, footFX: w * 0.75 });
+      else if (held) set({ ...paws, lean: 18, headX: 14, headY: -14, sink: 10, footFX: w * 0.6 });
       else set({ ...paws, lean: 8, headX: 4 });
       break;
     }
@@ -363,6 +367,40 @@ export function drawRope(g: G, x1: number, y1: number, x2: number, y2: number): 
     g.fillStyle(0x4a3a30).fillCircle(kx, ky, 9);
     g.fillStyle(0xf6f0e2).fillCircle(kx, ky, 6.5);
   }
+}
+
+/** A rubber chicken, held by the feet at (x, y) and swung through the slam. */
+export function drawChicken(g: G, x: number, y: number, facing: 1 | -1, frame: number): void {
+  const landed = frame >= SLAM.impact ? Math.max(0, 1 - (frame - SLAM.impact) / 6) : bonkForce(frame);
+  const outline = 0x5a3d12;
+  const rubber = 0xffd23e;
+  g.save();
+  g.translateCanvas(x, y);
+  g.scaleCanvas(facing, 1);
+  g.rotateCanvas(-chickenAngle(frame));
+  g.scaleCanvas(1 - landed * 0.12, 1 + landed * 0.3); // Squashes as it squeaks.
+  // Legs and feet, in his teeth
+  g.lineStyle(8, outline).lineBetween(-6, -4, 22, -5).lineBetween(-6, 5, 22, 5);
+  g.lineStyle(4, 0xff8a2b).lineBetween(-6, -4, 22, -5).lineBetween(-6, 5, 22, 5);
+  // Comb, beak and wattle go behind the head
+  for (const [cx, cy] of [[70, -11], [78, -12], [85, -8]]) {
+    g.fillStyle(outline).fillCircle(cx, cy, 7);
+    g.fillStyle(0xe8382f).fillCircle(cx, cy, 4.5);
+  }
+  g.fillStyle(outline).fillTriangle(84, -7, 84, 9, 104, 2);
+  g.fillStyle(0xff8a2b).fillTriangle(86, -4, 86, 6, 99, 2);
+  g.fillStyle(outline).fillCircle(83, 11, 6);
+  g.fillStyle(0xe8382f).fillCircle(83, 11, 3.5);
+  // Body, neck and head: outline pass, then fill, so they merge
+  for (const [colour, grow] of [[outline, 3], [rubber, 0]]) {
+    g.fillStyle(colour).fillEllipse(36, 0, 42 + grow * 2, 27 + grow * 2);
+    g.lineStyle(12 + grow * 2, colour).lineBetween(48, 0, 76, 0);
+    g.fillStyle(colour).fillCircle(78, 0, 10 + grow);
+  }
+  g.lineStyle(2.5, 0xd99a1c).beginPath().arc(34, -1, 9, 0.3, 2.6).strokePath();
+  g.fillStyle(0xffffff).fillCircle(81, -3, 4);
+  g.fillStyle(0x1a1210).fillCircle(82, -3, 2);
+  g.restore();
 }
 
 function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
