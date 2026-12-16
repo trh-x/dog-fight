@@ -324,6 +324,12 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
             allFours(10);
             set({ rot: 1.5, headRot: -1.3, handFX: 12, handFY: s + 44, handBX: 10, handBY: s + 36, footFX: 8, footFY: -16, footBX: 8, footBY: -22 });
             break;
+          case 'special':
+            // Flat on his back with his legs in the air, until someone falls for it.
+            if (f.hasHit) set({ rot: 0.35, stretch: 18, lean: 12, headX: 10, headRot: -0.3, handFX: 36, handFY: s + 4, handBX: 30, handBY: s - 10, footFX: 22, footBX: -20 });
+            else if (f.frame < m.startup + m.active)
+              set({ rot: -1.54, stretch: 10, headX: -2, handFX: 36, handFY: s + 6, handBX: 33, handBY: s - 8, footFX: 36, footFY: 22, footBX: 33, footBY: 8 });
+            break;
           case 'backSpecial':
             if (f.frame < m.startup) set({ rot: 1.9, handFX: 16, handFY: s + 34, handBX: 8, handBY: s + 30 });
             else set({ stretch: 24, handFX: 16, handFY: s + 62, handBX: -14, handBY: s + 62, headX: 0, headY: 4 });
@@ -429,9 +435,7 @@ export class DogRenderer {
     const spinning =
       look.face === 'curly' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
     if (isUnderground(f)) return; // The scene shows a moving mound instead.
-    const rolling = look.face === 'long' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
-    if (rolling) drawWheel(g, look, time, flash);
-    else if (spinning) drawCurlBall(g, look, time, flash);
+    if (spinning) drawCurlBall(g, look, time, flash);
     else drawDog(g, look, pose, f, flash, time, holdingBall);
   }
 }
@@ -501,29 +505,6 @@ export function drawChicken(g: G, x: number, y: number, facing: 1 | -1, frame: n
   g.fillStyle(0xffffff).fillCircle(81, -3, 4);
   g.fillStyle(0x1a1210).fillCircle(82, -3, 2);
   g.restore();
-}
-
-/** Nose to tail in a ring, bowling along the ground. */
-function drawWheel(g: G, look: Look, time: number, flash: boolean): void {
-  const c = (v: number) => (flash ? 0xffffff : v);
-  const cy = -27;
-  const r = 17;
-  const a = time / 50;
-  const at = (angle: number, d: number): [number, number] => [Math.cos(angle) * d, cy + Math.sin(angle) * d];
-  // Paws poke out as it goes round
-  for (const off of [1.3, 2, 3.6, 4.3]) {
-    g.fillStyle(c(look.outline)).fillCircle(...at(a + off, r + 12), 8);
-    g.fillStyle(c(look.light)).fillCircle(...at(a + off, r + 12), 5);
-  }
-  g.lineStyle(24, c(look.outline)).strokeCircle(0, cy, r);
-  g.lineStyle(18, c(look.fur)).strokeCircle(0, cy, r);
-  g.lineStyle(5, c(look.light)).strokeCircle(0, cy, r - 6);
-  g.lineStyle(5, c(look.collar)).lineBetween(...at(a - 0.75, r - 9), ...at(a - 0.75, r + 9));
-  g.fillStyle(c(look.outline)).fillEllipse(...at(a - 0.2, r + 1), 25, 25);
-  g.fillStyle(c(look.fur)).fillEllipse(...at(a - 0.2, r + 1), 20, 20);
-  g.fillStyle(c(look.shade)).fillCircle(...at(a - 0.45, r + 5), 7);
-  g.fillStyle(c(0x1a1210)).fillCircle(...at(a + 0.45, r + 4), 5);
-  g.fillStyle(c(0x1a1210)).fillCircle(...at(a, r + 4), 3);
 }
 
 /** The bump a burrowing dog pushes along. */
@@ -644,10 +625,16 @@ function limbTail(g: G, x1: number, y1: number, x2: number, y2: number, outline:
   }
 }
 
+/** Lying there hoping to be hit. */
+const isPlayingDead = (f: FighterState) => f.action === 'attack' && !!currentMove(f)?.counter && !f.hasHit;
+
 type Blob = (x: number, y: number, w: number, h: number, colour: number) => void;
 
 function eye(g: G, x: number, y: number, r: number, f: FighterState): void {
-  if (f.action === 'ko' || f.action === 'knockdown') {
+  if (isPlayingDead(f) && f.frame % 16 < 11) {
+    // Eyes shut, with the odd peek.
+    g.lineStyle(3, 0x1a1210).lineBetween(x - r, y, x + r, y);
+  } else if (f.action === 'ko' || f.action === 'knockdown') {
     g.lineStyle(3, 0x1a1210).lineBetween(x - r, y - r, x + r, y + r).lineBetween(x - r, y + r, x + r, y - r);
   } else if (f.action === 'hitstun' || f.action === 'win' || isSitting(f)) {
     g.lineStyle(3, 0x1a1210).beginPath().arc(x, y + 2, r, Math.PI, Math.PI * 2).strokePath();
@@ -695,7 +682,7 @@ function longHead(g: G, look: Look, x: number, y: number, blob: Blob, f: Fighter
   if (!flash) {
     g.fillStyle(look.light).fillCircle(x + 8, y - 11, 3);
     eye(g, x + 8, y - 4, 4, f);
-    if (f.action === 'win') g.fillStyle(0xf0738a).fillEllipse(x + 24, y + 15, 8, 12);
+    if (f.action === 'win' || isPlayingDead(f)) g.fillStyle(0xf0738a).fillEllipse(x + 24, y + 15, 8, 12);
   }
   blob(x - 9, y + 8 + Math.abs(wag) * 0.2, 17, 31, look.shade);
 }

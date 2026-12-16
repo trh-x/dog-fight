@@ -47,7 +47,7 @@ export function hurtboxes(f: FighterState): WorldBox[] {
 /** The live hitbox, or null outside active frames. */
 export function activeHitbox(f: FighterState): WorldBox | null {
   const m = currentMove(f);
-  if (!m || m.projectile || f.action !== 'attack') return null;
+  if (!m || m.projectile || m.counter || f.action !== 'attack') return null;
   if (f.frame < m.startup || f.frame >= m.startup + m.active) return null;
   return toWorld(f, m.hitbox);
 }
@@ -177,6 +177,25 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   s.hitstop = Math.max(s.hitstop, move.hitstop);
 
   const own = currentMove(d);
+  const countering =
+    own?.counter && d.action === 'attack' && !d.hasHit &&
+    d.frame >= own.startup && d.frame < own.startup + own.active;
+  if (countering && c.projectile) {
+    // Thrown things just bounce off.
+    s.events.push({ type: 'block', x: c.x, y: c.y, target: di, strength: move.hitstop });
+    return;
+  }
+  if (countering) {
+    d.hasHit = true;
+    d.frame = own.startup + own.active;
+    d.invuln = own.recovery;
+    s.hitstop = own.hitstop;
+    dealDamage(s, c.attacker, own.damage);
+    launch(a, -dir * own.knockback);
+    s.events.push({ type: 'counter', x: c.x, y: c.y });
+    s.events.push({ type: 'hit', x: c.x, y: c.y, target: c.attacker, strength: own.hitstop });
+    return;
+  }
   const halfDamage = Math.ceil(move.damage / 2);
   if (
     own?.armour && d.action === 'attack' && !d.armourUsed &&

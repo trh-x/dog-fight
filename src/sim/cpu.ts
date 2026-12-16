@@ -56,6 +56,8 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     } else if (r < 65) {
       c.hold = 'jump';
       c.timer = 3;
+    } else if (r < 80 && def.moves.special.counter && !incoming) {
+      return commands.special;
     }
   }
 
@@ -81,7 +83,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
       else if (r < 82) {
         c.hold = 'none';
         attack = r < 70 ? 'backSpecial' : r < 76 ? 'crouchHeavy' : 'heavy';
-      } else if (!special.grab && r < 92) {
+      } else if (!special.grab && !special.counter && r < 92) {
         c.hold = 'none';
         attack = 'special';
       } else c.hold = 'none';

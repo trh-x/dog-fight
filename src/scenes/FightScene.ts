@@ -155,6 +155,7 @@ export class FightScene extends Phaser.Scene {
           m.height === 'overhead' && 'overhead',
           m.grab && (m.grab.breakable ? 'unblockable' : 'unblockable, unbreakable'),
           m.projectile && 'projectile',
+          m.counter && 'counters strikes',
           m.burrow && 'tunnels to them',
           m.armour && 'absorbs a hit',
           m.invuln && 'invincible start',
@@ -243,6 +244,10 @@ export class FightScene extends Phaser.Scene {
         this.popup.setText('BREAK!').setPosition(x, y - 85);
         this.popupMs = 700;
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
+        break;
+      case 'counter':
+        this.popup.setText('GOTCHA!').setPosition(x, y - 70);
+        this.popupMs = 800;
         break;
       case 'clash':
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);

@@ -32,7 +32,7 @@ Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy
 | Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) | Sausage Drop (overhead) |
 | Light + heavy together | Chew Toy (throw) | Tug of War (throw) | Blanket Burrito (throw) |
 | Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) | Sausage Slide (throws behind) |
-| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Sausage Roll (low, ducks under attacks) |
+| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Play Dead (counter: bites back if you hit him, loses to throws) |
 | Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) |
 | Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) | Full Stretch (hits jumpers) |
 

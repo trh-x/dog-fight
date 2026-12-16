@@ -79,6 +79,8 @@ export interface MoveDef {
   projectile?: ProjectileDef;
   /** Digs down, tunnels towards the opponent untouchable, and surfaces when the active frames begin. */
   burrow?: { speed: number };
+  /** Doesn't attack. Being struck during the active frames turns the hit back on the attacker instead. */
+  counter?: boolean;
 }
 
 export interface GrabDef {
@@ -197,7 +199,7 @@ export interface CpuState {
 
 export type GameEvent =
   | { type: 'hit' | 'block' | 'armour'; x: number; y: number; target: 0 | 1; strength: number }
-  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash'; x: number; y: number };
+  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter'; x: number; y: number };
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 

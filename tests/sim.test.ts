@@ -391,6 +391,40 @@ describe('rounds', () => {
   });
 });
 
+describe('counter', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+  /** The dachshund plays dead on tick 0; the cockapoo does `input` on tick `at`. */
+  const bait = (input: number, at: number, gap = 80) => {
+    let s = fight('dachshund', 'cockapoo', gap);
+    const seen: string[] = [];
+    for (let t = 0; t < 110; t++) {
+      s = step(s, [t === 0 ? Btn.Special : 0, t === at ? input : 0]);
+      seen.push(...types(s.events));
+    }
+    return { seen, health: s.fighters.map((f) => f.health) };
+  };
+  const { special } = FIGHTERS.dachshund.moves;
+
+  it('turns any strike back on the attacker', () => {
+    for (const input of [Btn.Light, Btn.Heavy, Btn.Special, Btn.Down | Btn.Light])
+      expect(bait(input, 6)).toEqual({
+        seen: ['counter', 'hit'],
+        health: [FIGHTERS.dachshund.health, FIGHTERS.cockapoo.health - special.damage],
+      });
+  });
+
+  it('loses to throws, and to waiting it out', () => {
+    expect(bait(Btn.Light | Btn.Heavy, 6).seen).toEqual(['grab', 'throw']);
+    expect(bait(Btn.Light, special.startup + special.active).seen).toEqual(['hit']);
+  });
+
+  it('shrugs off projectiles without hurting anyone', () => {
+    const { seen, health } = bait(Btn.Right | Btn.Special, 0, 130);
+    expect(seen).toEqual(['block']);
+    expect(health).toEqual([FIGHTERS.dachshund.health, FIGHTERS.cockapoo.health]);
+  });
+});
+
 describe('burrow', () => {
   const types = (events: { type: string }[]) => events.map((e) => e.type);
   const dig = (t: number) => (t === 0 ? Btn.Left | Btn.Special : 0);
