@@ -63,6 +63,8 @@ export interface MoveDef {
   height?: 'low' | 'overhead';
   /** Performed crouching, so uses the crouching hurtboxes. */
   crouching?: boolean;
+  /** Ducks for this many ticks at the start, using the crouching hurtboxes. */
+  duckTicks?: number;
   /** Absorbs one hit, at half damage, until the active frames are over. */
   armour?: boolean;
   /** Ticks from the start during which nothing can hit the attacker. */

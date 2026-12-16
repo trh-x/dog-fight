@@ -30,7 +30,9 @@ export function currentMove(f: FighterState): MoveDef | null {
 export function hurtboxes(f: FighterState): WorldBox[] {
   if (f.invuln > 0 || ['knockdown', 'ko', 'grabbed', 'throw', 'win'].includes(f.action)) return [];
   const { stand, crouch, air } = getDef(f.def).hurtboxes;
-  const boxes = f.y > 0 ? air : f.action === 'crouch' || currentMove(f)?.crouching ? crouch : stand;
+  const move = currentMove(f);
+  const low = f.action === 'crouch' || move?.crouching || f.frame < (move?.duckTicks ?? 0);
+  const boxes = f.y > 0 ? air : low ? crouch : stand;
   return boxes.map((b) => toWorld(f, b));
 }
 

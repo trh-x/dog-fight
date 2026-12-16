@@ -198,7 +198,7 @@ export class DogRenderer {
 }
 
 /** When a thrown ball goes from the floor to the dog's mouth. Until then it lies BALL_X ahead. */
-export const pickupFrame = (m: MoveDef) => Math.floor(m.startup * 0.45);
+export const pickupFrame = (m: MoveDef) => m.duckTicks ?? 0;
 export const BALL_X = 54;
 
 export function drawBall(g: G, x: number, y: number, spin: number): void {

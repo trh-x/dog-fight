@@ -166,6 +166,21 @@ describe('directional moves', () => {
     });
   });
 
+  it('ducks under high attacks while picking the ball up', () => {
+    const slap = (ballAt: number) => {
+      const start = step(fight('bulldog', 'cockapoo', 85), [Btn.Light, 0]);
+      let s = start;
+      const seen: string[] = [];
+      for (let t = 1; t < 12; t++) {
+        s = step(s, [0, t === ballAt ? Btn.Right | Btn.Special : 0]);
+        seen.push(...types(s.events));
+      }
+      return seen;
+    };
+    expect(slap(4)).toEqual([]);
+    expect(slap(99)).toEqual(['hit']);
+  });
+
   it('cancels out balls that meet', () => {
     const s = step(fight('cockapoo', 'cockapoo', 400), [Btn.Left | Btn.Special, Btn.Right | Btn.Special]);
     expect(types(run(s, 90).events)).toEqual(['clash']);
