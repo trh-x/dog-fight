@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { BALL_X, DIG_PULL_FRAME, DogRenderer, drawBall, pickupFrame, throwStyle } from '../render/drawDog';
-import { placeVictim, type Placement } from '../render/throws';
+import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, drawBall, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import { placeVictim, throwerOffset, type Placement } from '../render/throws';
 import { activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
@@ -50,6 +50,8 @@ export class FightScene extends Phaser.Scene {
   private controls!: Controls;
   private dogs!: [DogRenderer, DogRenderer];
   private dogLayers!: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics];
+  /** Where each dog's teeth were last drawn, in stage pixels. */
+  private mouths = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   private shadows!: Phaser.GameObjects.Graphics;
   private fx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
@@ -189,7 +191,10 @@ export class FightScene extends Phaser.Scene {
       this.accumulator -= TICK_MS;
       this.state = step(this.state, this.controls.read());
       this.state.events.forEach((e) => this.onEvent(e));
-      if (this.state.hitstop === 0) this.sprayDirt();
+      if (this.state.hitstop === 0) {
+        this.sprayDirt();
+        this.plonk();
+      }
     }
     this.drawFighters(time, dt);
     this.drawEffects(dt);
@@ -237,6 +242,15 @@ export class FightScene extends Phaser.Scene {
         this.burst(x, y - 50, 30, [0xffd34d, 0xff5a5a, 0xffffff]);
         shake(350, 10);
         break;
+    }
+  }
+
+  /** The moment a sitting throw lands its bum. */
+  private plonk(): void {
+    for (const f of this.state.fighters) {
+      if (f.action !== 'throw' || throwStyle(f) !== 'sit' || f.frame !== SIT.plonk) continue;
+      this.burst(f.x / U - f.facing * 50, FLOOR - 6, 18, [0xd9c49a, 0xffffff]);
+      this.cameras.main.shake(180, 8 / VIEW_W, true);
     }
   }
 
@@ -288,10 +302,13 @@ export class FightScene extends Phaser.Scene {
       const foe = fighters[1 - i];
       let x = f.x / U;
       let y = FLOOR - f.y / U;
+      const offset = throwerOffset(f);
+      x += f.facing * offset.dx;
+      y -= offset.height;
       let held: Placement | null = null;
       if (f.action === 'grabbed' && foe.action === 'throw') {
         held = placeVictim(foe, f, this.dogs[1 - i].mouth);
-        x = held.x;
+        x = Phaser.Math.Clamp(held.x, 25, VIEW_W - 25);
         y = FLOOR - held.height;
       }
       const stunned = f.action === 'hitstun' || f.action === 'knockdown' || f.action === 'ko';
@@ -302,6 +319,8 @@ export class FightScene extends Phaser.Scene {
       const move = currentMove(f);
       const holdingBall = this.hasBall(i) && f.frame >= pickupFrame(move!);
       this.dogs[i].draw(f, x, y, time, dt, flash, holdingBall, held);
+      const { mouth } = this.dogs[i];
+      this.mouths[i] = { x: x + (held?.facing ?? f.facing) * mouth.x, y: y - mouth.h * (held?.squash ?? 1) };
       // Whoever is attacking is drawn in front.
       this.dogLayers[i].setDepth(f.action === 'attack' || f.action === 'throw' ? 2 : 1);
     });
@@ -331,6 +350,10 @@ export class FightScene extends Phaser.Scene {
 
     for (const ball of this.state.projectiles) drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
     this.state.fighters.forEach((f, i) => {
+      if (f.action === 'throw' && throwStyle(f) === 'tug' && this.state.fighters[1 - i].action === 'grabbed') {
+        const [a, b] = [this.mouths[i], this.mouths[1 - i]];
+        drawRope(g, a.x, a.y, b.x, b.y);
+      }
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
       if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);

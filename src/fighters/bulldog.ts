@@ -70,18 +70,18 @@ export const bulldog: FighterDef = {
       knockdown: true,
     },
     throw: {
-      name: 'Heave-Ho',
+      name: 'Tug of War',
       startup: 5, active: 2, recovery: 24,
       damage: 12, hitstun: 0, blockstun: 0, knockback: 950, hitstop: 8,
       hitbox: { x: 0, y: 20, w: 62, h: 80 },
-      grab: { hold: 20, breakable: true },
+      grab: { hold: 32, breakable: true },
     },
     backThrow: {
-      name: 'Bin Day',
+      name: 'Sit!',
       startup: 5, active: 2, recovery: 24,
       damage: 12, hitstun: 0, blockstun: 0, knockback: 700, hitstop: 8,
       hitbox: { x: 0, y: 20, w: 62, h: 80 },
-      grab: { hold: 22, breakable: true, back: true },
+      grab: { hold: 36, breakable: true, back: true },
     },
     airLight: {
       name: 'Drop Elbow',

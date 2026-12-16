@@ -1,7 +1,7 @@
 import { currentMove } from '../sim/combat';
 import { BACK_THROW_X } from '../sim/step';
 import { U, type FighterState } from '../sim/types';
-import { DIG_PULL_FRAME, scruffOffset, shakeSwing, throwStyle, type Point } from './drawDog';
+import { DIG_PULL_FRAME, SIT, scruffOffset, shakeSwing, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -15,6 +15,21 @@ export interface Placement {
   facing?: 1 | -1;
   /** Height multiplier, for squashing. */
   squash?: number;
+  pose?: Partial<Pose>;
+}
+
+/** How far to draw a thrower from where the simulation has it. `dx` is forwards. */
+export function throwerOffset(f: FighterState): { dx: number; height: number } {
+  if (f.action !== 'throw' || throwStyle(f) !== 'sit' || f.frame < SIT.hop) return { dx: 0, height: 0 };
+  const { hold } = currentMove(f)!.grab!;
+  const back = -42;
+  if (f.frame < SIT.plonk) {
+    const t = (f.frame - SIT.hop) / (SIT.plonk - SIT.hop);
+    return { dx: back * t, height: Math.sin(t * Math.PI) * 75 + t * 16 };
+  }
+  if (f.frame < hold) return { dx: back, height: 16 }; // Perched on top of them.
+  const t = Math.min(1, (f.frame - hold) / 10);
+  return { dx: back * (1 - t), height: 16 * (1 - t) };
 }
 
 /**
@@ -49,6 +64,32 @@ export function placeVictim(thrower: FighterState, victim: FighterState, mouth: 
         height: pull ** 4 * 55,
         rot: -1.5 + Math.sin(thrower.frame * 1.1) * 0.12,
         squash: 1 - Math.sin(Math.min(1, pull * 1.2) * Math.PI) * 0.45,
+      };
+    }
+    case 'tug': {
+      // Dug in at the far end of the rope, then yanked back in and whipped away.
+      const swing = tugSwing(thrower.frame);
+      const taut = tx + ahead * (112 - swing * 11);
+      const yank = Math.max(0, (t - 0.85) / 0.15);
+      return {
+        x: lerp(lerp(vx, taut, Math.min(1, thrower.frame / 6)), vx, yank),
+        height: yank * 50,
+        rot: -0.2 + swing * 0.12 + yank * 0.5,
+        pose: { lean: -4, headX: 6, headY: -8, sink: 8, handFX: 24, handFY: 46, handBX: 14, handBY: 40, footFX: 28, footFY: 0, footBX: 4, footBY: 0 },
+      };
+    }
+    case 'sit': {
+      const u = Math.min(1, Math.max(0, (thrower.frame - SIT.toss) / (SIT.land - SIT.toss)));
+      const sat = thrower.frame >= SIT.plonk;
+      const kick = Math.sin(thrower.frame * 1.4) * 12;
+      return {
+        x: lerp(vx, tx - ahead * BACK_THROW_X, u),
+        height: Math.sin(u * Math.PI) * 105 + (u < 1 ? (1 - u) * 14 : 0),
+        rot: -0.3 - u * 1.2,
+        // Facing this way, their head ends up poking out from under him.
+        facing: ahead,
+        squash: sat ? 0.42 : 1,
+        pose: u < 1 ? undefined : { footFX: 24 + kick, footBX: 6 - kick, handFX: 30, handFY: 78 + kick, handBX: 24, handBY: 70 - kick },
       };
     }
     case 'overhead': {

@@ -35,20 +35,33 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
-export type ThrowStyle = 'shake' | 'dig' | 'shove' | 'overhead' | 'slam';
+export type ThrowStyle = 'shake' | 'dig' | 'tug' | 'sit' | 'shove' | 'overhead' | 'slam';
+
+/** Fighters without an entry get a plain shove and overhead toss. */
+const THROW_STYLES: Record<string, { forward: ThrowStyle; back: ThrowStyle }> = {
+  cockapoo: { forward: 'shake', back: 'dig' },
+  bulldog: { forward: 'tug', back: 'sit' },
+};
 
 /** How a throw is acted out. Only affects drawing. */
 export function throwStyle(f: FighterState): ThrowStyle {
   const grab = currentMove(f)?.grab;
-  if (f.def === 'cockapoo') return grab?.back ? 'dig' : 'shake';
   if (!grab?.breakable) return 'slam';
-  return grab.back ? 'overhead' : 'shove';
+  const { forward, back } = THROW_STYLES[f.def] ?? { forward: 'shove', back: 'overhead' };
+  return grab.back ? back : forward;
 }
 
 /** The chew-toy shake, from -1 to 1, easing in once the teeth have a grip. */
 export const shakeSwing = (frame: number) => Math.sin(frame * 0.72) * Math.min(1, frame / 6);
 /** When a digging throw starts pulling the victim under. Until then it can be broken. */
 export const DIG_PULL_FRAME = 10;
+
+/** Heaving back and forth on the rope, from -1 to 1. */
+export const tugSwing = (frame: number) => Math.sin(frame * 0.55);
+/** Beats of the sitting throw: toss them over, they land, hop up, and down comes the bum. */
+export const SIT = { toss: 10, land: 19, hop: 17, plonk: 27 };
+const isSitting = (f: FighterState) =>
+  f.action === 'throw' && throwStyle(f) === 'sit' && f.frame >= SIT.plonk;
 
 export interface Point {
   x: number;
@@ -168,6 +181,20 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
           : { lean: 18, headX: 20, headY: -8, sink: 4, handFX: 8, handFY: s - 28, handBX: -w * 0.7, handBY: s - 8, footFX: w * 0.8 });
         break;
       }
+      if (style === 'tug') {
+        const swing = tugSwing(f.frame);
+        set(held
+          ? { rot: -0.14, lean: -6 - swing * 8, headX: 8 - swing * 4, headY: -8, sink: 9, handFX: w * 0.35, handFY: s - 30, handBX: w * 0.15, handBY: s - 34, footFX: w * 0.75, footBX: -w * 0.3 }
+          : { lean: 14, headX: 12, headY: -4, handFX: w * 0.5, handFY: s - 20, footFX: w * 0.6 });
+        break;
+      }
+      if (style === 'sit') {
+        if (f.frame < SIT.toss) set({ lean: 10, headX: 10, headY: -4, sink: 6, handFX: w * 0.4, handFY: s - 24 });
+        else if (f.frame < SIT.hop) set({ lean: -14, headX: -14, headY: 8, handFX: w * 0.5, handFY: s + 12, footFX: w * 0.6 });
+        else if (f.frame < SIT.plonk) set({ rot: -0.1, footFX: w * 0.75, footFY: 20, footBX: w * 0.5, footBY: 16, handFX: w * 0.6, handFY: s + 26, handBX: -w * 0.5, handBY: s + 26 });
+        else if (held) set({ sink: 24 + Math.sin(f.frame * 1.3) * 3, lean: -2, footFX: w * 0.85, footFY: 4, footBX: w * 0.55, footBY: 4, handFX: w * 0.5, handFY: 30, handBX: w * 0.3, handBY: 26 });
+        break;
+      }
       if (style === 'dig') {
         // On all fours, so in this rotated frame +x is down and height is forwards.
         const scrabble = f.frame < DIG_PULL_FRAME ? 0 : Math.sin(f.frame * 1.1) * 24;
@@ -253,6 +280,7 @@ export interface Held {
   rot: number | null;
   facing?: 1 | -1;
   squash?: number;
+  pose?: Partial<Pose>;
 }
 
 /** Draws one dog. Keeps a smoothed pose between frames so shapes swing rather than snap. */
@@ -266,7 +294,7 @@ export class DogRenderer {
   draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean, holdingBall: boolean, held: Held | null = null): void {
     const g = this.g;
     const look = LOOKS[f.def] ?? LOOKS.cockapoo;
-    const target = poseFor(f, look, time);
+    const target = { ...poseFor(f, look, time), ...held?.pose };
     const pose = (this.pose ??= { ...target });
     // A limb reaches its target in a few frames, whatever the display's refresh rate.
     const k = 1 - Math.pow(0.5, dt / (f.action === 'attack' ? 14 : 28));
@@ -299,6 +327,29 @@ export function drawBall(g: G, x: number, y: number, spin: number): void {
   g.fillStyle(0x4b5a14).fillCircle(x, y, 12);
   g.fillStyle(0xd4ee3a).fillCircle(x, y, 10);
   g.lineStyle(2, 0xffffff).beginPath().arc(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9, 8, spin + 2.2, spin + 4.1).strokePath();
+}
+
+/** A knotted rope toy between two points. */
+export function drawRope(g: G, x1: number, y1: number, x2: number, y2: number): void {
+  // Run past each mouth a little, so both dogs have a good grip.
+  const len = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+  const ux = (x2 - x1) / len;
+  const uy = (y2 - y1) / len;
+  const at = (d: number): [number, number] => [x1 + ux * d, y1 + uy * d];
+  const [ax, ay] = at(-9);
+  const [bx, by] = at(len + 9);
+  g.lineStyle(13, 0x4a3a30).lineBetween(ax, ay, bx, by);
+  g.lineStyle(8, 0xf6f0e2).lineBetween(ax, ay, bx, by);
+  let stripe = 0;
+  for (let d = 2; d < len - 2; d += 9, stripe++) {
+    const [sx, sy] = at(d);
+    g.lineStyle(4, stripe % 2 ? 0x2f9fd8 : 0xd23b3b);
+    g.lineBetween(sx - ux * 2 - uy * 4, sy - uy * 2 + ux * 4, sx + ux * 2 + uy * 4, sy + uy * 2 - ux * 4);
+  }
+  for (const [kx, ky] of [[ax, ay], [bx, by]]) {
+    g.fillStyle(0x4a3a30).fillCircle(kx, ky, 9);
+    g.fillStyle(0xf6f0e2).fillCircle(kx, ky, 6.5);
+  }
 }
 
 function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
@@ -399,7 +450,7 @@ type Blob = (x: number, y: number, w: number, h: number, colour: number) => void
 function eye(g: G, x: number, y: number, r: number, f: FighterState): void {
   if (f.action === 'ko' || f.action === 'knockdown') {
     g.lineStyle(3, 0x1a1210).lineBetween(x - r, y - r, x + r, y + r).lineBetween(x - r, y + r, x + r, y - r);
-  } else if (f.action === 'hitstun' || f.action === 'win') {
+  } else if (f.action === 'hitstun' || f.action === 'win' || isSitting(f)) {
     g.lineStyle(3, 0x1a1210).beginPath().arc(x, y + 2, r, Math.PI, Math.PI * 2).strokePath();
   } else {
     g.fillStyle(0x1a1210).fillCircle(x, y, r);
