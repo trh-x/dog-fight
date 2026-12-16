@@ -23,12 +23,17 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     crouchHeavy: Btn.Down | Btn.Heavy,
     airLight: Btn.Light,
     airHeavy: Btn.Heavy,
+    throw: Btn.Light | Btn.Heavy,
+    backThrow: back | Btn.Light | Btn.Heavy,
     special: Btn.Special,
     backSpecial: back | Btn.Special,
     downSpecial: Btn.Down | Btn.Special,
   };
   const gap =
     Math.abs(foe.x - me.x) / U - def.halfWidth - getDef(foe.def).halfWidth;
+
+  // Sometimes escapes a throw. Asked once per throw, after a moment to react.
+  if (me.action === 'grabbed') return me.frame === 6 && roll(c) < 35 ? commands.throw : 0;
 
   // Follow up a move that connected.
   if (me.action === 'attack' && me.hasHit) {
@@ -87,6 +92,8 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
       else if (r >= 60 && r < 68) attack = 'heavy';
       else if (r >= 68 && r < 76) attack = 'crouchHeavy';
       else if (r >= 76 && r < 88) attack = 'special';
+      else if (r >= 88 && r < 94) attack = 'throw';
+      else if (r >= 94) attack = 'backThrow';
     }
   }
 

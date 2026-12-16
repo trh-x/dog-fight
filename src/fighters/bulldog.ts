@@ -38,7 +38,7 @@ export const bulldog: FighterDef = {
       startup: 9, active: 3, recovery: 34,
       damage: 18, hitstun: 0, blockstun: 0, knockback: 600, hitstop: 12,
       hitbox: { x: 10, y: 10, w: 78, h: 100 },
-      grab: true,
+      grab: { hold: 28 },
     },
     crouchLight: {
       name: 'Toe Stomp',
@@ -68,6 +68,20 @@ export const bulldog: FighterDef = {
       damage: 10, hitstun: 24, blockstun: 14, knockback: 700, hitstop: 9,
       hitbox: { x: 0, y: 80, w: 105, h: 105 },
       knockdown: true,
+    },
+    throw: {
+      name: 'Heave-Ho',
+      startup: 5, active: 2, recovery: 24,
+      damage: 12, hitstun: 0, blockstun: 0, knockback: 950, hitstop: 8,
+      hitbox: { x: 0, y: 20, w: 62, h: 80 },
+      grab: { hold: 20, breakable: true },
+    },
+    backThrow: {
+      name: 'Bin Day',
+      startup: 5, active: 2, recovery: 24,
+      damage: 12, hitstun: 0, blockstun: 0, knockback: 700, hitstop: 8,
+      hitbox: { x: 0, y: 20, w: 62, h: 80 },
+      grab: { hold: 22, breakable: true, back: true },
     },
     airLight: {
       name: 'Drop Elbow',

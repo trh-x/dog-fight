@@ -25,7 +25,7 @@ export interface Box {
   h: number;
 }
 
-export type AttackButton = 'light' | 'heavy' | 'special';
+export type AttackButton = 'light' | 'heavy' | 'special' | 'throw';
 
 export type MoveId =
   | 'light'
@@ -34,6 +34,8 @@ export type MoveId =
   | 'crouchHeavy'
   | 'airLight'
   | 'airHeavy'
+  | 'throw'
+  | 'backThrow'
   | 'special'
   | 'backSpecial'
   | 'downSpecial';
@@ -58,7 +60,7 @@ export interface MoveDef {
   /** Knocks the opponent off their feet. */
   knockdown?: boolean;
   /** Ignores blocking, but only catches opponents who are on the ground and not stunned. */
-  grab?: boolean;
+  grab?: GrabDef;
   /** Lows must be blocked crouching, overheads standing. Anything else can be blocked either way. */
   height?: 'low' | 'overhead';
   /** Performed crouching, so uses the crouching hurtboxes. */
@@ -75,6 +77,15 @@ export interface MoveDef {
   landing?: number;
   /** Throws something instead of striking. The hitbox is then relative to its centre. */
   projectile?: ProjectileDef;
+}
+
+export interface GrabDef {
+  /** Ticks the victim is held before being thrown. */
+  hold: number;
+  /** The victim can escape by pressing throw in time. */
+  breakable?: boolean;
+  /** Throws the victim behind the attacker. */
+  back?: boolean;
 }
 
 export interface ProjectileDef {
@@ -163,6 +174,9 @@ export interface FighterState {
   /** Everything held when the buffered button was pressed, which picks the move. */
   bufferedInput: Input;
   bufferTtl: number;
+  /** The last light or heavy press, so that light + heavy needn't land on the same tick. */
+  chord: AttackButton | null;
+  chordTtl: number;
   tapDir: number;
   tapTtl: number;
   dashDir: number;

@@ -16,7 +16,7 @@ npm run build    # type-check and build to dist/
 | P1 | WASD | F / G / H |
 | P2 | Arrows | J / K / L |
 
-Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special.
+Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
 `M` move list (pauses), `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves
@@ -29,11 +29,15 @@ Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy
 | Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) |
 | Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) |
 | Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) |
-| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (grab, beats blocking) |
+| Light + heavy together | Fetch! (throw) | Heave-Ho (throw) |
+| Back + light + heavy | Over the Fence (throws behind) | Bin Day (throws behind) |
+| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) |
 | Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) |
 | Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) |
 
 Hold away to block. Lows must be blocked crouching and overheads standing; anything else can be blocked either way.
+
+Throws only work up close and beat blocking. To break one, press throw as you are grabbed. `T` (P1) and `I` (P2) are one-key throws. You can't throw someone who is jumping or stunned, and any strike beats a throw.
 
 Combos: light > heavy > special (Cockapoo), down + light > down + heavy (both).
 

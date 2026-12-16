@@ -10,8 +10,8 @@ export interface WorldBox {
 }
 
 export const STAGE_WIDTH = 960 * U;
-/** How long a grab holds its victim before the throw lands. */
-export const THROW_HOLD = 28;
+/** How long the victim of a breakable throw has to press throw. */
+export const BREAK_TICKS = 10;
 
 export function toWorld(f: FighterState, b: Box): WorldBox {
   const left = f.facing === 1 ? f.x + b.x * U : f.x - (b.x + b.w) * U;
@@ -200,6 +200,37 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   }
 }
 
+/** Both fighters shove off each other, unhurt. */
+function breakGrab(s: GameState, x: number, y: number): void {
+  const [p, q] = s.fighters;
+  const dir = q.x >= p.x ? 1 : -1;
+  for (const [f, away] of [[p, -dir], [q, dir]] as const) {
+    setAction(f, 'blockstun');
+    f.stun = 16;
+    f.push = away * 900;
+    f.buffered = null;
+    f.bufferTtl = 0;
+  }
+  s.events.push({ type: 'tech', x, y });
+}
+
+/** Runs before either fighter acts, so escaping works the same from both sides. */
+export function checkThrowBreak(s: GameState): void {
+  for (const i of [0, 1] as const) {
+    const victim = s.fighters[i];
+    const thrower = s.fighters[i === 0 ? 1 : 0];
+    if (victim.action !== 'grabbed' || victim.buffered !== 'throw' || victim.frame >= BREAK_TICKS) continue;
+    if (!currentMove(thrower)?.grab?.breakable) continue;
+    breakGrab(s, Math.round((victim.x + thrower.x) / 2), 70 * U);
+  }
+}
+
+/** Still trying to throw, so being thrown at the same moment is a break. */
+function isThrowing(f: FighterState): boolean {
+  const m = currentMove(f);
+  return f.action === 'attack' && m?.grab?.breakable === true && f.frame < m.startup + m.active;
+}
+
 /** Find every contact first, then apply, so neither player gets priority from their slot. */
 export function resolveCombat(s: GameState): void {
   clashProjectiles(s);
@@ -216,18 +247,12 @@ export function resolveCombat(s: GameState): void {
   if (strikes.length > 0) return; // A strike beats a grab.
 
   if (grabs.length === 2) {
-    const [p, q] = s.fighters;
-    const dir = q.x >= p.x ? 1 : -1;
-    for (const [f, away] of [[p, -dir], [q, dir]] as const) {
-      setAction(f, 'blockstun');
-      f.stun = 16;
-      f.push = away * 900;
-    }
-    s.events.push({ type: 'tech', x: grabs[0].x, y: grabs[0].y });
+    breakGrab(s, grabs[0].x, grabs[0].y);
   } else if (grabs.length === 1) {
     const [c] = grabs;
     const a = s.fighters[c.attacker];
     const d = s.fighters[c.attacker === 0 ? 1 : 0];
+    if (c.move.grab?.breakable && isThrowing(d)) return breakGrab(s, c.x, c.y);
     const move = a.move;
     setAction(a, 'throw');
     a.move = move;

@@ -114,11 +114,29 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       set({ sink: 8 - hop * 16, footFY: hop * 8, footBY: hop * 8, handFX: w * 0.5 + 10, handFY: look.headY + 26, handBX: -w * 0.5 - 8, handBY: look.headY + 26, headY: 4 });
       break;
     }
-    case 'throw':
-      set(f.frame < 28
+    case 'throw': {
+      const grab = currentMove(f)!.grab!;
+      const held = f.frame < grab.hold;
+      if (grab.back) {
+        // Arms carry the victim up and over, ending behind.
+        const a = Math.PI * Math.min(1, f.frame / grab.hold);
+        const armX = Math.cos(a) * (w * 0.5 + 20);
+        const armY = s + Math.sin(a) * 42;
+        set({ lean: 6 - (a / Math.PI) * 22, headX: 4 - (a / Math.PI) * 10, handFX: armX, handFY: armY, handBX: armX - 6, handBY: armY - 10, footFX: w * 0.55 });
+        break;
+      }
+      if (grab.breakable) {
+        // Haul them in, then shove.
+        set(held
+          ? { lean: -8, headX: -2, sink: 5, handFX: w * 0.5 + 14, handFY: s + 4, handBX: w * 0.5 + 8, handBY: s - 14, footBX: -w * 0.6 }
+          : { lean: 18, headX: 10, handFX: w * 0.5 + 40, handFY: s + 6, handBX: w * 0.5 + 34, handBY: s - 8, footFX: w * 0.75 });
+        break;
+      }
+      set(held
         ? { lean: -6, handFX: w * 0.5 + 18, handFY: look.headY + 18, handBX: w * 0.4, handBY: look.headY + 18 }
         : { lean: 16, sink: 10, handFX: w * 0.5 + 36, handFY: 30, handBX: w * 0.5 + 24, handBY: 36 });
       break;
+    }
     case 'attack': {
       const m = currentMove(f)!;
       const windup = f.frame < m.startup * 0.6;

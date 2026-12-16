@@ -230,6 +230,83 @@ describe('directional moves', () => {
   });
 });
 
+describe('throws', () => {
+  const THROW = Btn.Light | Btn.Heavy;
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+
+  it('beats blocking, for both dogs', () => {
+    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+      const { s, events } = run(fight(a, b, 75), 50, tap(THROW), Btn.Right | Btn.Down);
+      expect(types(events)).toEqual(['grab', 'throw']);
+      expect(s.fighters[1].health).toBe(FIGHTERS[b].health - FIGHTERS[a].moves.throw.damage);
+    }
+  });
+
+  it('accepts the two buttons a few ticks apart, in either order', () => {
+    for (const [first, second] of [[Btn.Light, Btn.Heavy], [Btn.Heavy, Btn.Light]]) {
+      for (const apart of [1, 2, 3]) {
+        const { events } = run(fight('cockapoo', 'bulldog', 75), 50, (t) => (t < apart ? first : t === apart ? first | second : 0));
+        expect(types(events), `${apart} apart`).toEqual(['grab', 'throw']);
+      }
+    }
+  });
+
+  it('sends the victim the right way', () => {
+    const forward = run(fight('cockapoo', 'bulldog', 75), 80, tap(THROW)).s.fighters;
+    expect(forward[1].x).toBeGreaterThan(forward[0].x);
+    const back = run(fight('cockapoo', 'bulldog', 75), 80, tap(THROW | Btn.Left)).s.fighters;
+    expect(back[1].x).toBeLessThan(back[0].x);
+  });
+
+  it('can be broken in time from either side, but not late', () => {
+    const attempt = (breakAt: number, thrower: 0 | 1) => {
+      let s = fight('cockapoo', 'cockapoo', 70);
+      const seen: string[] = [];
+      for (let t = 0; t < 60; t++) {
+        const inputs: [number, number] = [0, 0];
+        if (t === 0) inputs[thrower] = THROW;
+        if (t === breakAt) inputs[1 - thrower] = THROW;
+        s = step(s, inputs);
+        seen.push(...types(s.events));
+      }
+      return { seen, health: s.fighters[1 - thrower].health };
+    };
+    for (const thrower of [0, 1] as const) {
+      expect(attempt(12, thrower)).toEqual({ seen: ['grab', 'tech'], health: 100 });
+      expect(attempt(2, thrower)).toEqual({ seen: ['tech'], health: 100 });
+      expect(attempt(20, thrower).seen).toEqual(['grab', 'throw']);
+    }
+  });
+
+  it('cannot break the Squeaky Toy Slam', () => {
+    let s = fight('bulldog', 'cockapoo', 75);
+    const seen: string[] = [];
+    for (let t = 0; t < 60; t++) {
+      s = step(s, [t === 0 ? Btn.Special : 0, t === 13 ? THROW : 0]);
+      seen.push(...types(s.events));
+    }
+    expect(seen).toEqual(['grab', 'throw']);
+  });
+
+  it('loses to a strike and misses jumpers and distant opponents', () => {
+    let s = fight('cockapoo', 'cockapoo', 70);
+    s = step(s, [THROW, Btn.Light]);
+    expect(types(run(s, 10).events)).toEqual(['hit']);
+    const jumping = run(fight('cockapoo', 'bulldog', 75), 6, 0, Btn.Up).s;
+    expect(run(jumping, 30, tap(THROW)).events).toHaveLength(0);
+    expect(run(fight('cockapoo', 'bulldog', 130), 30, tap(THROW)).events).toHaveLength(0);
+  });
+
+  it('back throws out of the corner without leaving the stage', () => {
+    const s = fight('cockapoo', 'bulldog', 75);
+    s.fighters[0].x = FIGHTERS.cockapoo.halfWidth * U;
+    s.fighters[1].x = s.fighters[0].x + 75 * U;
+    const end = run(s, 160, tap(THROW | Btn.Left)).s;
+    for (const f of end.fighters) expect(f.x).toBeGreaterThanOrEqual(FIGHTERS[f.def].halfWidth * U);
+    expect(Math.abs(end.fighters[0].x - end.fighters[1].x)).toBeGreaterThanOrEqual(70 * U);
+  });
+});
+
 describe('movement', () => {
   it('dashes on a double tap', () => {
     const start = fight('cockapoo', 'bulldog', 400);

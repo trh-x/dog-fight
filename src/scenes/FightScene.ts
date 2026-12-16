@@ -2,8 +2,8 @@ import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
 import { BALL_X, DogRenderer, drawBall, pickupFrame } from '../render/drawDog';
-import { THROW_HOLD, activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
-import { WINS_NEEDED, createMatch, step } from '../sim/step';
+import { activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
+import { BACK_THROW_X, WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
 
 export const VIEW_W = 960;
@@ -18,6 +18,8 @@ const MOVE_LIST: [MoveId, string][] = [
   ['crouchHeavy', 'Down + Heavy'],
   ['airLight', 'Jump, Light'],
   ['airHeavy', 'Jump, Heavy'],
+  ['throw', 'Throw'],
+  ['backThrow', 'Back + Throw'],
   ['special', 'Special'],
   ['backSpecial', 'Back + Special'],
   ['downSpecial', 'Down + Special'],
@@ -55,6 +57,8 @@ export class FightScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Text;
   private subBanner!: Phaser.GameObjects.Text;
   private combos!: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
+  private popup!: Phaser.GameObjects.Text;
+  private popupMs = 0;
   private comboMs: [number, number] = [0, 0];
   private trail: [number, number] = [1, 1];
   private particles: Particle[] = [];
@@ -76,6 +80,7 @@ export class FightScene extends Phaser.Scene {
     this.timer = this.label(VIEW_W / 2, 40, 40).setOrigin(0.5);
     this.banner = this.label(VIEW_W / 2, 190, 84).setOrigin(0.5);
     this.subBanner = this.label(VIEW_W / 2, 255, 26).setOrigin(0.5);
+    this.popup = this.label(0, 0, 26, '#9fe0ff').setOrigin(0.5);
     this.combos = [
       this.label(40, 125, 34, '#ffd34d'),
       this.label(VIEW_W - 40, 125, 34, '#ffd34d').setOrigin(1, 0),
@@ -83,7 +88,7 @@ export class FightScene extends Phaser.Scene {
     this.add
       .text(
         VIEW_W / 2, VIEW_H - 16,
-        'P1  WASD + F G H      P2  Arrows + J K L      hold away = block      double-tap = dash      M Moves   1 CPU   2 Two players   R Rematch   ` Boxes',
+        'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      hold away = block      double-tap = dash      M Moves   1 CPU   2 Two players   R Rematch   ` Boxes',
         { fontFamily: 'system-ui, sans-serif', fontSize: 12, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
@@ -135,20 +140,21 @@ export class FightScene extends Phaser.Scene {
         const notes = [
           m.height === 'low' && 'low',
           m.height === 'overhead' && 'overhead',
-          m.grab && 'unblockable grab',
+          m.grab && (m.grab.breakable ? 'unblockable' : 'unblockable, unbreakable'),
           m.projectile && 'projectile',
           m.armour && 'absorbs a hit',
           m.invuln && 'invincible start',
           m.knockdown && 'knocks down',
         ].filter(Boolean);
-        const y = 140 + row * 33;
+        const y = 138 + row * 26;
         text(x, y, command, 14, '#9fb4c8');
         text(x + 115, y, m.name, 14, '#ffffff');
-        text(x + 115, y + 16, notes.join(', '), 11, '#8fd08a');
+        text(x + 240, y + 2, notes.join(', '), 11, '#8fd08a');
       });
     });
-    text(90, 448, 'Block lows crouching (down + away) and overheads standing (away). Everything else can be blocked either way.', 13, '#ffffff');
-    text(90, 468, 'M  Back to the fight', 13, '#ffd34d');
+    text(90, 430, 'Throw: light + heavy together up close (or T for P1, I for P2, RB on a gamepad). Press throw as you are grabbed to break free.', 13, '#ffffff');
+    text(90, 450, 'Block lows crouching (down + away) and overheads standing (away). Everything else can be blocked either way.', 13, '#ffffff');
+    text(90, 471, 'M  Back to the fight', 13, '#ffd34d');
     return this.add.container(0, 0, items).setDepth(20).setVisible(false);
   }
 
@@ -163,6 +169,7 @@ export class FightScene extends Phaser.Scene {
     this.accumulator = 0;
     this.particles = [];
     this.comboMs = [0, 0];
+    this.popupMs = 0;
     this.trail = [1, 1];
     this.names.forEach((t, i) => {
       const who = i === 1 && this.vsCpu ? 'CPU' : `P${i + 1}`;
@@ -209,8 +216,12 @@ export class FightScene extends Phaser.Scene {
       case 'armour':
         this.burst(x, y, 10, [0xff5a3d, 0xffd34d]);
         break;
-      case 'clash':
       case 'tech':
+        this.popup.setText('BREAK!').setPosition(x, y - 85);
+        this.popupMs = 700;
+        this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
+        break;
+      case 'clash':
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
         break;
       case 'grab':
@@ -252,11 +263,23 @@ export class FightScene extends Phaser.Scene {
       let x = f.x / U;
       let y = FLOOR - f.y / U;
       if (f.action === 'grabbed' && foe.action === 'throw') {
-        // Hoisted overhead, then swung down to where the throw lands.
-        const t = Math.min(1, foe.frame / THROW_HOLD);
-        const lift = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.75) * 110;
-        x = Phaser.Math.Linear(foe.x / U + foe.facing * 10, x, Math.abs(t - 0.4));
-        y = FLOOR - lift;
+        const grab = currentMove(foe)!.grab!;
+        const t = Math.min(1, foe.frame / grab.hold);
+        const fx = foe.x / U;
+        if (grab.back) {
+          // Up and over the thrower's head.
+          const reach = Phaser.Math.Linear(Math.abs(x - fx), BACK_THROW_X, t);
+          x = fx + foe.facing * Math.cos(t * Math.PI) * reach;
+          y = FLOOR - Math.sin(t * Math.PI) * 100 - t * 60;
+        } else if (grab.breakable) {
+          // Pulled in close, then shoved away.
+          x = Phaser.Math.Linear(x, fx + foe.facing * 48, Math.sin(t * Math.PI));
+          y = FLOOR - 14 - t * t * 46;
+        } else {
+          const lift = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.75) * 110;
+          x = Phaser.Math.Linear(fx + foe.facing * 10, x, Math.abs(t - 0.4));
+          y = FLOOR - lift;
+        }
       }
       const stunned = f.action === 'hitstun' || f.action === 'knockdown' || f.action === 'ko';
       if (hitstop > 0 && stunned && f.frame === 0) x += hitstop % 2 ? 3 : -3;
@@ -354,6 +377,8 @@ export class FightScene extends Phaser.Scene {
       this.comboMs[i] -= dt;
       this.combos[i].setVisible(this.comboMs[i] > 0);
     });
+    this.popupMs -= dt;
+    this.popup.setVisible(this.popupMs > 0);
     this.timer.setText(String(Math.ceil(state.roundTicks / TICKS_PER_SECOND)));
 
     const [title, subtitle] = this.bannerText();

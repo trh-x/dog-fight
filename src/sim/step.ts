@@ -2,7 +2,7 @@ import { getDef } from '../fighters';
 import { cpuInput } from './cpu';
 import {
   STAGE_WIDTH,
-  THROW_HOLD,
+  checkThrowBreak,
   dealDamage,
   launch,
   resolveCombat,
@@ -33,6 +33,10 @@ const LAND_TICKS = 4;
 const KNOCKDOWN_TICKS = 32;
 const WAKEUP_INVULN = 12;
 const THROW_RECOVERY = 18;
+/** How far apart the two presses of light + heavy can be. */
+const CHORD_TICKS = 4;
+/** Where a back throw lets go, in pixels behind the thrower. */
+export const BACK_THROW_X = 55;
 
 export interface MatchOptions {
   fighters: [string, string];
@@ -63,6 +67,8 @@ function createFighter(def: string, slot: 0 | 1): FighterState {
     buffered: null,
     bufferedInput: 0,
     bufferTtl: 0,
+    chord: null,
+    chordTtl: 0,
     tapDir: 0,
     tapTtl: 0,
     dashDir: 0,
@@ -98,8 +104,15 @@ function readInput(f: FighterState, input: Input, frozen: boolean): void {
     if (f.tapTtl > 0) f.tapTtl--;
     if (f.dashTtl > 0) f.dashTtl--;
   }
-  const button: AttackButton | null =
+  if (f.chordTtl > 0) f.chordTtl--;
+  let button: AttackButton | null =
     pressed & Btn.Special ? 'special' : pressed & Btn.Heavy ? 'heavy' : pressed & Btn.Light ? 'light' : null;
+  if (button === 'light' || button === 'heavy') {
+    const together = (pressed & Btn.Light && pressed & Btn.Heavy) || (f.chordTtl > 0 && f.chord !== button);
+    f.chord = button;
+    f.chordTtl = together ? 0 : CHORD_TICKS;
+    if (together) button = 'throw';
+  }
   if (button) {
     f.buffered = button;
     f.bufferedInput = input;
@@ -123,9 +136,10 @@ function bufferedMove(f: FighterState): MoveId | null {
   const button = f.buffered;
   if (!button) return null;
   if (f.y > 0) return button === 'light' ? 'airLight' : 'airHeavy';
+  const back = f.facing === 1 ? Btn.Left : Btn.Right;
+  if (button === 'throw') return f.bufferedInput & back ? 'backThrow' : 'throw';
   if (f.bufferedInput & Btn.Down)
     return button === 'light' ? 'crouchLight' : button === 'heavy' ? 'crouchHeavy' : 'downSpecial';
-  const back = f.facing === 1 ? Btn.Left : Btn.Right;
   return button === 'special' && f.bufferedInput & back ? 'backSpecial' : button;
 }
 
@@ -212,6 +226,11 @@ function act(s: GameState, i: 0 | 1): void {
     case 'attack': {
       const move = def.moves[f.move!];
       const next = bufferedMove(f);
+      // The first button of light + heavy already started an attack: turn it into the throw.
+      if (f.buffered === 'throw' && f.y === 0 && f.frame < CHORD_TICKS && !f.hasHit && !move.grab && next) {
+        startMove(f, next);
+        break;
+      }
       if (f.hasHit && next && move.cancels?.includes(next)) {
         startMove(f, next);
         break;
@@ -244,14 +263,17 @@ function act(s: GameState, i: 0 | 1): void {
 
     case 'throw': {
       const move = def.moves[f.move!];
-      if (f.frame === THROW_HOLD && foe.action === 'grabbed') {
+      const { hold, back } = move.grab!;
+      if (f.frame === hold && foe.action === 'grabbed') {
         if (s.phase === 'fight') dealDamage(s, i === 0 ? 1 : 0, move.damage);
+        const dir = back ? -f.facing : f.facing;
+        if (back) foe.x = f.x + dir * BACK_THROW_X * U;
         foe.y = 60 * U;
-        launch(foe, f.facing * move.knockback);
+        launch(foe, dir * move.knockback);
         s.hitstop = move.hitstop;
         s.events.push({ type: 'throw', x: foe.x, y: foe.y });
       }
-      if (f.frame >= THROW_HOLD + THROW_RECOVERY) chooseAction(f, foe);
+      if (f.frame >= hold + THROW_RECOVERY) chooseAction(f, foe);
       break;
     }
 
@@ -413,6 +435,7 @@ export function step(prev: GameState, inputs: readonly [Input, Input]): GameStat
     return s;
   }
 
+  checkThrowBreak(s);
   act(s, 0);
   act(s, 1);
   move(s.fighters[0]);
