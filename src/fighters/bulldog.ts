@@ -38,7 +38,7 @@ export const bulldog: FighterDef = {
       startup: 9, active: 3, recovery: 34,
       damage: 18, hitstun: 0, blockstun: 0, knockback: 600, hitstop: 12,
       hitbox: { x: 10, y: 10, w: 78, h: 100 },
-      grab: { hold: 28 },
+      grab: { hold: 38 },
     },
     crouchLight: {
       name: 'Toe Stomp',

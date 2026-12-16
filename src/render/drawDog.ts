@@ -60,6 +60,11 @@ export const DIG_PULL_FRAME = 10;
 export const tugSwing = (frame: number) => Math.sin(frame * 0.55);
 /** Beats of the sitting throw: toss them over, they land, hop up, and down comes the bum. */
 export const SIT = { toss: 10, land: 19, hop: 17, plonk: 27 };
+/** Beats of the slam: a few squeaky bites, rear up, then down onto the ground. */
+export const SLAM = { bites: [8, 15, 22], rear: 26, swing: 30, impact: 33 };
+/** How hard the jaws are clamped, from 0 to 1. */
+export const biteForce = (frame: number) =>
+  Math.max(0, ...SLAM.bites.map((b) => (frame < b ? 0 : 1 - (frame - b) / 5)));
 const isSitting = (f: FighterState) =>
   f.action === 'throw' && throwStyle(f) === 'sit' && f.frame >= SIT.plonk;
 
@@ -90,6 +95,9 @@ export function scruffOffset(def: string, rot: number): Point {
   const look = LOOKS[def] ?? LOOKS.cockapoo;
   return rotatedPoint(look, rot, -look.bodyW * 0.36, look.shoulder + 10);
 }
+
+/** The height of a dog's middle once it has been tipped over by `rot`. */
+export const tippedMiddle = (def: string, rot: number) => middleHeight(LOOKS[def] ?? LOOKS.cockapoo, rot);
 
 /** Joint targets. y values here are heights above the feet. */
 export interface Pose {
@@ -218,9 +226,13 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
           : { lean: 18, headX: 10, handFX: w * 0.5 + 40, handFY: s + 6, handBX: w * 0.5 + 34, handBY: s - 8, footFX: w * 0.75 });
         break;
       }
-      set(held
-        ? { lean: -6, handFX: w * 0.5 + 18, handFY: look.headY + 18, handBX: w * 0.4, handBY: look.headY + 18 }
-        : { lean: 16, sink: 10, handFX: w * 0.5 + 36, handFY: 30, handBX: w * 0.5 + 24, handBY: 36 });
+      // Slam: hands free, because it's all done with the jaws.
+      const bite = biteForce(f.frame);
+      const paws = { handFX: w * 0.5, handFY: s - 34, handBX: -w * 0.35, handBY: s - 34, footFX: w * 0.55, footBX: -w * 0.5 };
+      if (f.frame < SLAM.rear) set({ ...paws, lean: 4, headX: 6, headY: 5 - bite * 9, sink: 3 + bite * 5 });
+      else if (f.frame < SLAM.swing) set({ ...paws, lean: -14, headX: -14, headY: 16, sink: -4 });
+      else if (held) set({ ...paws, lean: 24, headX: 18, headY: -36, sink: 14, footFX: w * 0.75 });
+      else set({ ...paws, lean: 8, headX: 4 });
       break;
     }
     case 'attack': {
@@ -280,6 +292,7 @@ export interface Held {
   rot: number | null;
   facing?: 1 | -1;
   squash?: number;
+  stretch?: number;
   pose?: Partial<Pose>;
 }
 
@@ -309,7 +322,7 @@ export class DogRenderer {
     );
 
     g.clear();
-    g.setPosition(x, y).setScale(held?.facing ?? f.facing, held?.squash ?? 1);
+    g.setPosition(x, y).setScale((held?.facing ?? f.facing) * (held?.stretch ?? 1), held?.squash ?? 1);
 
     const move = currentMove(f);
     const spinning =

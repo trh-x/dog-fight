@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, drawBall, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
 import { placeVictim, throwerOffset, type Placement } from '../render/throws';
 import { activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
@@ -193,7 +193,7 @@ export class FightScene extends Phaser.Scene {
       this.state.events.forEach((e) => this.onEvent(e));
       if (this.state.hitstop === 0) {
         this.sprayDirt();
-        this.plonk();
+        this.throwEffects();
       }
     }
     this.drawFighters(time, dt);
@@ -245,13 +245,26 @@ export class FightScene extends Phaser.Scene {
     }
   }
 
-  /** The moment a sitting throw lands its bum. */
-  private plonk(): void {
-    for (const f of this.state.fighters) {
-      if (f.action !== 'throw' || throwStyle(f) !== 'sit' || f.frame !== SIT.plonk) continue;
-      this.burst(f.x / U - f.facing * 50, FLOOR - 6, 18, [0xd9c49a, 0xffffff]);
-      this.cameras.main.shake(180, 8 / VIEW_W, true);
-    }
+  /** Effects for particular beats of a throw. */
+  private throwEffects(): void {
+    this.state.fighters.forEach((f, i) => {
+      if (f.action !== 'throw') return;
+      const style = throwStyle(f);
+      const thud = (ahead: number) => {
+        this.burst(f.x / U + f.facing * ahead, FLOOR - 6, 18, [0xd9c49a, 0xffffff]);
+        this.cameras.main.shake(180, 8 / VIEW_W, true);
+      };
+      if (style === 'sit' && f.frame === SIT.plonk) thud(-50);
+      if (style === 'slam' && f.frame === SLAM.impact) thud(65);
+      const bite = SLAM.bites.indexOf(f.frame);
+      if (style === 'slam' && bite >= 0) {
+        const { x, y } = this.mouths[i];
+        this.popup
+          .setText(['squeak!', 'SQUEAK!', 'SQUEAK!!'][bite])
+          .setPosition(x + f.facing * (25 + bite * 22), y - 62 - bite * 14);
+        this.popupMs = bite === 2 ? 350 : 110;
+      }
+    });
   }
 
   /** Digging throws kick soil out behind the dog. */
