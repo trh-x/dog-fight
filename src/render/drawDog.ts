@@ -35,6 +35,49 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
+export type ThrowStyle = 'shake' | 'dig' | 'shove' | 'overhead' | 'slam';
+
+/** How a throw is acted out. Only affects drawing. */
+export function throwStyle(f: FighterState): ThrowStyle {
+  const grab = currentMove(f)?.grab;
+  if (f.def === 'cockapoo') return grab?.back ? 'dig' : 'shake';
+  if (!grab?.breakable) return 'slam';
+  return grab.back ? 'overhead' : 'shove';
+}
+
+/** The chew-toy shake, from -1 to 1, easing in once the teeth have a grip. */
+export const shakeSwing = (frame: number) => Math.sin(frame * 0.72) * Math.min(1, frame / 6);
+/** When a digging throw starts pulling the victim under. Until then it can be broken. */
+export const DIG_PULL_FRAME = 10;
+
+export interface Point {
+  x: number;
+  /** Height above the feet. */
+  h: number;
+}
+
+/** The height of the body's middle, which drops to the floor as the dog tips over. */
+function middleHeight(look: Look, rot: number): number {
+  const tip = Math.min(1, Math.abs(rot) / (Math.PI / 2));
+  const mid = look.headY * 0.5;
+  return mid + (look.bodyW * 0.5 + 4 - mid) * tip;
+}
+
+/** Where a point on an upright dog ends up once its whole body is rotated. */
+function rotatedPoint(look: Look, rot: number, x: number, h: number): Point {
+  const up = h - look.headY * 0.5;
+  return {
+    x: x * Math.cos(rot) + up * Math.sin(rot),
+    h: middleHeight(look, rot) + up * Math.cos(rot) - x * Math.sin(rot),
+  };
+}
+
+/** The back of the neck, relative to the feet, with x towards the way the dog faces. */
+export function scruffOffset(def: string, rot: number): Point {
+  const look = LOOKS[def] ?? LOOKS.cockapoo;
+  return rotatedPoint(look, rot, -look.bodyW * 0.36, look.shoulder + 10);
+}
+
 /** Joint targets. y values here are heights above the feet. */
 export interface Pose {
   rot: number;
@@ -117,6 +160,22 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
     case 'throw': {
       const grab = currentMove(f)!.grab!;
       const held = f.frame < grab.hold;
+      const style = throwStyle(f);
+      if (style === 'shake') {
+        const swing = shakeSwing(f.frame);
+        set(held
+          ? { lean: 8 + swing * 7, headX: 8 + swing * 13, headY: 2 - swing * 7, sink: 5, handFX: 20, handFY: s - 24, handBX: 4, handBY: s - 26, footFX: w * 0.7, footBX: -w * 0.65 }
+          : { lean: 18, headX: 20, headY: -8, sink: 4, handFX: 8, handFY: s - 28, handBX: -w * 0.7, handBY: s - 8, footFX: w * 0.8 });
+        break;
+      }
+      if (style === 'dig') {
+        // On all fours, so in this rotated frame +x is down and height is forwards.
+        const scrabble = f.frame < DIG_PULL_FRAME ? 0 : Math.sin(f.frame * 1.1) * 24;
+        set(held
+          ? { rot: 1.2, sink: 0, lean: 4, headX: 2, headY: -2, handFX: 36, handFY: s + 6 + scrabble, handBX: 30, handBY: s - 4 - scrabble, footFX: 26, footBX: 14 }
+          : { rot: 1.35, sink: 0, lean: 2, headX: -4, headY: 2, handFX: 34, handFY: s + 2, handBX: 28, handBY: s - 8, footFX: -2, footFY: -26, footBX: 12, footBY: -14 });
+        break;
+      }
       if (grab.back) {
         // Arms carry the victim up and over, ending behind.
         const a = Math.PI * Math.min(1, f.frame / grab.hold);
@@ -189,13 +248,22 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
   return p;
 }
 
+/** Overrides for a dog that is in another's grip. */
+export interface Held {
+  rot: number | null;
+  facing?: 1 | -1;
+  squash?: number;
+}
+
 /** Draws one dog. Keeps a smoothed pose between frames so shapes swing rather than snap. */
 export class DogRenderer {
   private pose: Pose | null = null;
+  /** Where its teeth were when last drawn, relative to its feet. */
+  mouth: Point = { x: 0, h: 0 };
 
   constructor(private g: G) {}
 
-  draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean, holdingBall: boolean): void {
+  draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean, holdingBall: boolean, held: Held | null = null): void {
     const g = this.g;
     const look = LOOKS[f.def] ?? LOOKS.cockapoo;
     const target = poseFor(f, look, time);
@@ -204,8 +272,16 @@ export class DogRenderer {
     const k = 1 - Math.pow(0.5, dt / (f.action === 'attack' ? 14 : 28));
     for (const key of Object.keys(target) as (keyof Pose)[]) pose[key] += (target[key] - pose[key]) * k;
 
+    if (held && held.rot !== null) pose.rot = held.rot; // Has to line up exactly with whoever is holding on.
+    else if (Math.abs(pose.rot) > Math.PI) pose.rot = Math.atan2(Math.sin(pose.rot), Math.cos(pose.rot));
+    this.mouth = rotatedPoint(
+      look, pose.rot,
+      pose.lean + pose.headX + look.headR * 0.78 + 8,
+      look.headY + pose.headY - pose.sink - 14,
+    );
+
     g.clear();
-    g.setPosition(x, y).setScale(f.facing, 1);
+    g.setPosition(x, y).setScale(held?.facing ?? f.facing, held?.squash ?? 1);
 
     const move = currentMove(f);
     const spinning =
@@ -266,11 +342,9 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   };
 
   // Tip the whole dog around its middle, dropping to the floor as it goes over.
-  const tip = Math.min(1, Math.abs(p.rot) / (Math.PI / 2));
   const mid = look.headY * 0.5;
-  const lying = look.bodyW * 0.5 + 4;
   g.save();
-  g.translateCanvas(0, -(mid + (lying - mid) * tip));
+  g.translateCanvas(0, -middleHeight(look, p.rot));
   g.rotateCanvas(p.rot);
   g.translateCanvas(0, mid);
 

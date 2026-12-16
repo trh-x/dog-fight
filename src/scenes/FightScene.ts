@@ -1,9 +1,10 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { BALL_X, DogRenderer, drawBall, pickupFrame } from '../render/drawDog';
+import { BALL_X, DIG_PULL_FRAME, DogRenderer, drawBall, pickupFrame, throwStyle } from '../render/drawDog';
+import { placeVictim, type Placement } from '../render/throws';
 import { activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
-import { BACK_THROW_X, WINS_NEEDED, createMatch, step } from '../sim/step';
+import { WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
 
 export const VIEW_W = 960;
@@ -188,6 +189,7 @@ export class FightScene extends Phaser.Scene {
       this.accumulator -= TICK_MS;
       this.state = step(this.state, this.controls.read());
       this.state.events.forEach((e) => this.onEvent(e));
+      if (this.state.hitstop === 0) this.sprayDirt();
     }
     this.drawFighters(time, dt);
     this.drawEffects(dt);
@@ -238,6 +240,27 @@ export class FightScene extends Phaser.Scene {
     }
   }
 
+  /** Digging throws kick soil out behind the dog. */
+  private sprayDirt(): void {
+    for (const f of this.state.fighters) {
+      if (f.action !== 'throw' || throwStyle(f) !== 'dig') continue;
+      if (f.frame < DIG_PULL_FRAME || f.frame > currentMove(f)!.grab!.hold + 4) continue;
+      for (let n = 0; n < 2; n++) {
+        const maxLife = 300 + Math.random() * 250;
+        this.particles.push({
+          x: f.x / U + f.facing * (25 - Math.random() * 50),
+          y: FLOOR - 4,
+          vx: -f.facing * (140 + Math.random() * 260),
+          vy: -120 - Math.random() * 220,
+          life: maxLife,
+          maxLife,
+          size: 4 + Math.random() * 5,
+          colour: [0x6b4526, 0x8a5c34, 0x4f9a50][Math.floor(Math.random() * 3)],
+        });
+      }
+    }
+  }
+
   private burst(x: number, y: number, count: number, colours: number[]): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -258,28 +281,18 @@ export class FightScene extends Phaser.Scene {
   private drawFighters(time: number, dt: number): void {
     const { fighters, hitstop } = this.state;
     this.shadows.clear();
-    fighters.forEach((f, i) => {
+    // A thrower goes first, because its victim is positioned from its mouth.
+    const order = fighters[1].action === 'throw' ? [1, 0] : [0, 1];
+    order.forEach((i) => {
+      const f = fighters[i];
       const foe = fighters[1 - i];
       let x = f.x / U;
       let y = FLOOR - f.y / U;
+      let held: Placement | null = null;
       if (f.action === 'grabbed' && foe.action === 'throw') {
-        const grab = currentMove(foe)!.grab!;
-        const t = Math.min(1, foe.frame / grab.hold);
-        const fx = foe.x / U;
-        if (grab.back) {
-          // Up and over the thrower's head.
-          const reach = Phaser.Math.Linear(Math.abs(x - fx), BACK_THROW_X, t);
-          x = fx + foe.facing * Math.cos(t * Math.PI) * reach;
-          y = FLOOR - Math.sin(t * Math.PI) * 100 - t * 60;
-        } else if (grab.breakable) {
-          // Pulled in close, then shoved away.
-          x = Phaser.Math.Linear(x, fx + foe.facing * 48, Math.sin(t * Math.PI));
-          y = FLOOR - 14 - t * t * 46;
-        } else {
-          const lift = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.75) * 110;
-          x = Phaser.Math.Linear(fx + foe.facing * 10, x, Math.abs(t - 0.4));
-          y = FLOOR - lift;
-        }
+        held = placeVictim(foe, f, this.dogs[1 - i].mouth);
+        x = held.x;
+        y = FLOOR - held.height;
       }
       const stunned = f.action === 'hitstun' || f.action === 'knockdown' || f.action === 'ko';
       if (hitstop > 0 && stunned && f.frame === 0) x += hitstop % 2 ? 3 : -3;
@@ -288,7 +301,7 @@ export class FightScene extends Phaser.Scene {
       const flash = stunned && f.frame === 0 && hitstop > 0 && hitstop % 8 > 4;
       const move = currentMove(f);
       const holdingBall = this.hasBall(i) && f.frame >= pickupFrame(move!);
-      this.dogs[i].draw(f, x, y, time, dt, flash, holdingBall);
+      this.dogs[i].draw(f, x, y, time, dt, flash, holdingBall, held);
       // Whoever is attacking is drawn in front.
       this.dogLayers[i].setDepth(f.action === 'attack' || f.action === 'throw' ? 2 : 1);
     });

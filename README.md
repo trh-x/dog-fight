@@ -29,8 +29,8 @@ Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy
 | Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) |
 | Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) |
 | Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) |
-| Light + heavy together | Fetch! (throw) | Heave-Ho (throw) |
-| Back + light + heavy | Over the Fence (throws behind) | Bin Day (throws behind) |
+| Light + heavy together | Chew Toy (throw) | Heave-Ho (throw) |
+| Back + light + heavy | Dig It (throws behind) | Bin Day (throws behind) |
 | Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) |
 | Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) |
 | Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) |

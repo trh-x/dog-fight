@@ -73,18 +73,18 @@ export const cockapoo: FighterDef = {
       advance: 170, rise: 1400, invuln: 8, landing: 18, knockdown: true,
     },
     throw: {
-      name: 'Fetch!',
+      name: 'Chew Toy',
       startup: 5, active: 2, recovery: 24,
       damage: 10, hitstun: 0, blockstun: 0, knockback: 900, hitstop: 8,
       hitbox: { x: 0, y: 20, w: 56, h: 80 },
-      grab: { hold: 20, breakable: true },
+      grab: { hold: 30, breakable: true },
     },
     backThrow: {
-      name: 'Over the Fence',
+      name: 'Dig It',
       startup: 5, active: 2, recovery: 24,
       damage: 10, hitstun: 0, blockstun: 0, knockback: 650, hitstop: 8,
       hitbox: { x: 0, y: 20, w: 56, h: 80 },
-      grab: { hold: 22, breakable: true, back: true },
+      grab: { hold: 30, breakable: true, back: true },
     },
     airLight: {
       name: 'Paw Swat',
