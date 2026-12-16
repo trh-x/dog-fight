@@ -125,7 +125,29 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       const out = !windup && f.frame < m.startup + m.active + 3;
       const reach = m.hitbox.x + m.hitbox.w;
       const height = m.hitbox.y + m.hitbox.h / 2;
-      if (f.move === 'air') {
+      if (f.move === 'airLight') {
+        set({ rot: 0.1, footFX: w * 0.4, footFY: 22, footBX: -w * 0.2, footBY: 14, handFX: out ? reach : 0, handFY: out ? height + 6 : s + 20 });
+      } else if (m.crouching) {
+        set({ sink: look.headY * 0.36, headY: -look.headY * 0.1, handFY: s * 0.75, handBY: s * 0.65, footFX: w * 0.55, footBX: -w * 0.55 });
+        if (f.move === 'crouchLight') set(out ? { lean: 10, handFX: reach, handFY: height } : { handFX: 0, handFY: s * 0.5 });
+        else set(out ? { lean: -14, headX: -8, footFX: reach, footFY: 2, handBX: -w * 0.6, handBY: 14 } : { lean: 8, footFX: -4 });
+      } else if (m.projectile) {
+        set(f.frame < m.startup
+          ? { lean: -10, handFX: -w * 0.5, handFY: look.headY + 18, footFX: w * 0.6, footFY: 12 }
+          : { lean: 14, handFX: w * 0.5 + 34, handFY: s - 6, footFX: w * 0.65 });
+      } else if (m.rise) {
+        set(f.frame < m.startup
+          ? { sink: 24, handFY: 24 }
+          : { rot: -0.12, handFX: 22, handFY: look.headY + 46, handBX: 2, handBY: s, footFX: 10, footFY: 22, footBX: -10, footBY: 0 });
+      } else if (m.armour) {
+        // Head down, all four legs going.
+        const run = Math.sin(f.frame * 0.9) * 24;
+        set({ rot: 0.75, sink: 8, headX: 14, headY: -8, lean: 10, handFX: 24 + run, handFY: s + 24, handBX: 24 - run, handBY: s + 18, footFX: run, footBX: -run });
+      } else if (f.move === 'downSpecial') {
+        set(out
+          ? { lean: -2, headX: 10, headY: 10, handFX: w * 0.4, handFY: 44, handBX: -w * 0.6, handBY: 44, sink: -3 }
+          : { lean: -10, headX: -10, headY: -8, sink: 8, handFY: s - 20 });
+      } else if (f.move === 'airHeavy') {
         set({ rot: look.face === 'jowly' ? 0.9 : 0.15, footFX: reach * 0.8, footFY: 8, footBX: -w * 0.3, footBY: 20, handFY: s + 14, handBY: s + 20 });
       } else if (m.grab) {
         set(out

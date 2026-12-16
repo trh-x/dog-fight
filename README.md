@@ -16,13 +16,26 @@ npm run build    # type-check and build to dist/
 | P1 | WASD | F / G / H |
 | P2 | Arrows | J / K / L |
 
-Hold away from your opponent to block. Double-tap left or right to dash.
-Gamepads: A jumps, X / Y / B are light / heavy / special.
+Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special.
+`M` move list (pauses), `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
 
-`1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
+## Moves
 
-- **Cockapoo:** light > heavy > special is a combo if you press each as the last one lands. Can crouch under the Bulldog's light.
-- **Bulldog:** the special is a grab that beats blocking. Jump or back-dash to avoid it.
+| Input | Cockapoo | Bulldog |
+|---|---|---|
+| Light | Paw Jab | Jowl Slap |
+| Heavy | Walkies Kick | Big Haymaker |
+| Down + light | Ankle Nip (low) | Toe Stomp (low) |
+| Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) |
+| Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) |
+| Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) |
+| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (grab, beats blocking) |
+| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) |
+| Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) |
+
+Hold away to block. Lows must be blocked crouching and overheads standing; anything else can be blocked either way.
+
+Combos: light > heavy > special (Cockapoo), down + light > down + heavy (both).
 
 ## How it fits together
 

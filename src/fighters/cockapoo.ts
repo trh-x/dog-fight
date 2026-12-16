@@ -24,7 +24,7 @@ export const cockapoo: FighterDef = {
       startup: 4, active: 3, recovery: 8,
       damage: 4, hitstun: 12, blockstun: 9, knockback: 320, hitstop: 5,
       hitbox: { x: 15, y: 72, w: 62, h: 24 },
-      cancels: ['heavy', 'special'],
+      cancels: ['heavy', 'special', 'downSpecial'],
     },
     heavy: {
       name: 'Walkies Kick',
@@ -32,7 +32,7 @@ export const cockapoo: FighterDef = {
       damage: 9, hitstun: 20, blockstun: 14, knockback: 560, hitstop: 9,
       hitbox: { x: 15, y: 45, w: 82, h: 38 },
       advance: 220,
-      cancels: ['special'],
+      cancels: ['special', 'downSpecial'],
     },
     special: {
       name: 'Curly Whirl',
@@ -42,11 +42,48 @@ export const cockapoo: FighterDef = {
       advance: 680,
       knockdown: true,
     },
-    air: {
+    crouchLight: {
+      name: 'Ankle Nip',
+      startup: 5, active: 3, recovery: 8,
+      damage: 3, hitstun: 12, blockstun: 9, knockback: 260, hitstop: 5,
+      hitbox: { x: 10, y: 4, w: 60, h: 22 },
+      height: 'low', crouching: true,
+      cancels: ['crouchHeavy', 'heavy', 'special'],
+    },
+    crouchHeavy: {
+      name: 'Tail Sweep',
+      startup: 8, active: 4, recovery: 21,
+      damage: 8, hitstun: 20, blockstun: 12, knockback: 450, hitstop: 8,
+      hitbox: { x: 0, y: 0, w: 92, h: 24 },
+      height: 'low', crouching: true, knockdown: true,
+    },
+    backSpecial: {
+      name: 'Tennis Ball',
+      startup: 14, active: 1, recovery: 23,
+      damage: 6, hitstun: 18, blockstun: 13, knockback: 380, hitstop: 6,
+      hitbox: { x: -11, y: -11, w: 22, h: 22 },
+      projectile: { x: 38, y: 78, speed: 620, gravity: 40, bounce: 760, life: 130 },
+    },
+    downSpecial: {
+      name: 'Sky Scamper',
+      startup: 5, active: 12, recovery: 45,
+      damage: 11, hitstun: 24, blockstun: 14, knockback: 520, hitstop: 10,
+      hitbox: { x: -5, y: 35, w: 64, h: 95 },
+      advance: 170, rise: 1400, invuln: 8, landing: 18, knockdown: true,
+    },
+    airLight: {
+      name: 'Paw Swat',
+      startup: 4, active: 10, recovery: 8,
+      damage: 5, hitstun: 16, blockstun: 11, knockback: 300, hitstop: 5,
+      hitbox: { x: 5, y: 15, w: 60, h: 42 },
+      height: 'overhead',
+    },
+    airHeavy: {
       name: 'Flying Fluff',
       startup: 5, active: 12, recovery: 10,
       damage: 7, hitstun: 19, blockstun: 13, knockback: 380, hitstop: 7,
       hitbox: { x: -10, y: -5, w: 65, h: 48 },
+      height: 'overhead',
     },
   },
 };

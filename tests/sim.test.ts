@@ -122,6 +122,99 @@ describe('combat', () => {
   });
 });
 
+describe('directional moves', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+
+  it.each([
+    [Btn.Light, 'light'],
+    [Btn.Down | Btn.Light, 'crouchLight'],
+    [Btn.Down | Btn.Heavy, 'crouchHeavy'],
+    [Btn.Down | Btn.Special, 'downSpecial'],
+    [Btn.Left | Btn.Special, 'backSpecial'],
+    [Btn.Right | Btn.Special, 'special'],
+  ])('input %i gives %s', (input, move) => {
+    expect(step(fight('cockapoo', 'bulldog', 300), [input, 0]).fighters[0].move).toBe(move);
+  });
+
+  it('reads back relative to facing', () => {
+    expect(step(fight(), [0, Btn.Right | Btn.Special]).fighters[1].move).toBe('backSpecial');
+  });
+
+  it('needs lows blocked crouching and overheads blocked standing', () => {
+    const low = tap(Btn.Down | Btn.Light);
+    expect(types(run(fight(), 20, low, Btn.Right).events)).toEqual(['hit']);
+    expect(types(run(fight(), 20, low, Btn.Right | Btn.Down).events)).toEqual(['block']);
+    // Cornered, so that holding away doesn't walk out of range.
+    const cornered = fight();
+    cornered.fighters[1].x = STAGE_WIDTH - FIGHTERS.bulldog.halfWidth * U;
+    cornered.fighters[0].x = cornered.fighters[1].x - 80 * U;
+    const overhead = (t: number) => (t === 0 ? Btn.Up : t === 28 ? Btn.Heavy : 0);
+    expect(types(run(cornered, 50, overhead, Btn.Right | Btn.Down).events)).toEqual(['hit']);
+    expect(types(run(cornered, 50, overhead, Btn.Right).events)).toEqual(['block']);
+  });
+
+  it('throws one ball at a time, which hits from range and can be blocked', () => {
+    const ball = tap(Btn.Left | Btn.Special);
+    const far = () => fight('cockapoo', 'bulldog', 350);
+    expect(types(run(far(), 90, ball).events)).toEqual(['hit']);
+    const blocked = run(far(), 90, ball, Btn.Right);
+    expect(types(blocked.events)).toEqual(['block']);
+    expect(blocked.s.projectiles).toHaveLength(0);
+    run(fight('cockapoo', 'bulldog', 500), 130, (t, s) => {
+      expect(s.projectiles.length).toBeLessThanOrEqual(1);
+      return t % 2 ? Btn.Left | Btn.Special : 0;
+    });
+  });
+
+  it('cancels out balls that meet', () => {
+    const s = step(fight('cockapoo', 'cockapoo', 400), [Btn.Left | Btn.Special, Btn.Right | Btn.Special]);
+    expect(types(run(s, 90).events)).toEqual(['clash']);
+  });
+
+  it('lets Bull Rush absorb one hit but not two', () => {
+    const start = fight('bulldog', 'cockapoo', 95);
+    const rush = step(start, [Btn.Left | Btn.Special, Btn.Light]);
+    const once = run(rush, 60);
+    expect(types(once.events)).toEqual(['armour', 'hit']);
+    expect(once.s.fighters[0].health).toBe(FIGHTERS.bulldog.health - 2);
+    let s = rush;
+    const seen: string[] = [];
+    for (let t = 0; t < 40; t++) {
+      s = step(s, [0, t === 5 ? Btn.Heavy : 0]);
+      seen.push(...types(s.events));
+    }
+    expect(seen.slice(0, 2)).toEqual(['armour', 'hit']);
+  });
+
+  it('makes Sky Scamper rise through attacks, then land with a punishable recovery', () => {
+    const s = step(fight('cockapoo', 'bulldog', 300), [Btn.Down | Btn.Special, 0]);
+    expect(s.fighters[0].invuln).toBeGreaterThan(0);
+    let peak = 0;
+    let landTicks = 0;
+    run(s, 90, (_, now) => {
+      peak = Math.max(peak, now.fighters[0].y);
+      if (now.fighters[0].action === 'land') landTicks++;
+      return 0;
+    });
+    expect(peak).toBeGreaterThan(100 * U);
+    expect(landTicks).toBeGreaterThanOrEqual(15);
+  });
+
+  it('has no low-attack infinite in the corner', () => {
+    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+      const s = fight(a, b, 80);
+      s.fighters[1].x = STAGE_WIDTH - FIGHTERS[b].halfWidth * U;
+      s.fighters[0].x = s.fighters[1].x - 80 * U;
+      let max = 0;
+      run(s, 400, (t, now) => {
+        max = Math.max(max, now.fighters[1].comboTaken);
+        return Btn.Down | (t % 2 ? Btn.Light : 0);
+      });
+      expect(max).toBe(1);
+    }
+  });
+});
+
 describe('movement', () => {
   it('dashes on a double tap', () => {
     const start = fight('cockapoo', 'bulldog', 400);
@@ -177,7 +270,7 @@ describe('rounds', () => {
     const s = fight('cockapoo', 'bulldog', 300);
     s.roundTicks = 1;
     s.fighters[0].health = 90; // 90%
-    s.fighters[1].health = 100; // 83%
+    s.fighters[1].health = 95; // 86%
     expect(step(s, [0, 0]).winner).toBe(0);
   });
 
@@ -221,6 +314,7 @@ describe('fighter data', () => {
     expect(def.id).toBe(id);
     for (const boxes of Object.values(def.hurtboxes)) expect(boxes.length).toBeGreaterThan(0);
     for (const [moveId, m] of Object.entries(def.moves)) {
+      if (m.projectile) expect(m.hitbox.y, 'projectile hitboxes are centred').toBeLessThan(0);
       for (const n of [m.startup, m.active, m.recovery, m.damage, m.knockback])
         expect(n, moveId).toBeGreaterThan(0);
       expect(m.hitbox.w * m.hitbox.h).toBeGreaterThan(0);

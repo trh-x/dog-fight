@@ -12,6 +12,7 @@ import {
   Btn,
   TICKS_PER_SECOND,
   U,
+  type AttackButton,
   type FighterState,
   type GameState,
   type Input,
@@ -58,7 +59,9 @@ function createFighter(def: string, slot: 0 | 1): FighterState {
     invuln: 0,
     comboTaken: 0,
     prevInput: 0,
+    armourUsed: false,
     buffered: null,
+    bufferedInput: 0,
     bufferTtl: 0,
     tapDir: 0,
     tapTtl: 0,
@@ -80,6 +83,7 @@ export function createMatch({ fighters, cpu = [false, false], seed = 1 }: MatchO
     winner: null,
     hitstop: 0,
     fighters: [createFighter(fighters[0], 0), createFighter(fighters[1], 1)],
+    projectiles: [],
     cpu: [makeCpu(cpu[0], 0), makeCpu(cpu[1], 1)],
     events: [],
   };
@@ -94,10 +98,11 @@ function readInput(f: FighterState, input: Input, frozen: boolean): void {
     if (f.tapTtl > 0) f.tapTtl--;
     if (f.dashTtl > 0) f.dashTtl--;
   }
-  const button: MoveId | null =
+  const button: AttackButton | null =
     pressed & Btn.Special ? 'special' : pressed & Btn.Heavy ? 'heavy' : pressed & Btn.Light ? 'light' : null;
   if (button) {
     f.buffered = button;
+    f.bufferedInput = input;
     f.bufferTtl = BUFFER_TICKS;
   }
   const dir = pressed & Btn.Left ? -1 : pressed & Btn.Right ? 1 : 0;
@@ -113,12 +118,24 @@ function readInput(f: FighterState, input: Input, frozen: boolean): void {
   }
 }
 
+/** Turns the buffered button, plus the direction held with it, into a move. */
+function bufferedMove(f: FighterState): MoveId | null {
+  const button = f.buffered;
+  if (!button) return null;
+  if (f.y > 0) return button === 'light' ? 'airLight' : 'airHeavy';
+  if (f.bufferedInput & Btn.Down)
+    return button === 'light' ? 'crouchLight' : button === 'heavy' ? 'crouchHeavy' : 'downSpecial';
+  const back = f.facing === 1 ? Btn.Left : Btn.Right;
+  return button === 'special' && f.bufferedInput & back ? 'backSpecial' : button;
+}
+
 function startMove(f: FighterState, id: MoveId): void {
   setAction(f, 'attack');
   f.move = id;
   f.buffered = null;
   f.bufferTtl = 0;
   if (f.y === 0) f.vx = 0;
+  f.invuln = Math.max(f.invuln, getDef(f.def).moves[id].invuln ?? 0);
 }
 
 /** Free to choose a new action from the ground. */
@@ -129,7 +146,8 @@ function chooseAction(f: FighterState, foe: FighterState): void {
   f.comboTaken = 0;
   f.vx = 0;
 
-  if (f.buffered) return startMove(f, f.buffered);
+  const queued = bufferedMove(f);
+  if (queued) return startMove(f, queued);
 
   const dir = (input & Btn.Right ? 1 : 0) - (input & Btn.Left ? 1 : 0);
   if (f.dashTtl > 0) {
@@ -172,13 +190,13 @@ function act(s: GameState, i: 0 | 1): void {
     case 'jump':
       if (f.buffered && !f.airUsed) {
         f.airUsed = true;
-        startMove(f, 'air');
+        startMove(f, bufferedMove(f)!);
       }
       break;
 
     case 'land':
       f.vx = 0;
-      if (f.frame >= LAND_TICKS) chooseAction(f, foe);
+      if (--f.stun <= 0) chooseAction(f, foe);
       break;
 
     case 'dash':
@@ -193,9 +211,27 @@ function act(s: GameState, i: 0 | 1): void {
 
     case 'attack': {
       const move = def.moves[f.move!];
-      if (f.hasHit && f.buffered && move.cancels?.includes(f.buffered)) {
-        startMove(f, f.buffered);
+      const next = bufferedMove(f);
+      if (f.hasHit && next && move.cancels?.includes(next)) {
+        startMove(f, next);
         break;
+      }
+      if (f.frame === move.startup) {
+        if (move.rise) {
+          f.y = 1;
+          f.vy = move.rise;
+          f.vx = f.facing * (move.advance ?? 0);
+          f.airUsed = true;
+        }
+        // One out at a time. Trying again early is a fake throw, as every dog knows.
+        if (move.projectile && !s.projectiles.some((p) => p.owner === i)) {
+          const { x, y, speed, life } = move.projectile;
+          s.projectiles.push({
+            owner: i, move: f.move!, life,
+            x: f.x + f.facing * x * U, y: f.y + y * U,
+            vx: f.facing * speed, vy: 0,
+          });
+        }
       }
       const airborne = f.y > 0;
       if (!airborne) f.vx = f.frame < move.startup + move.active ? f.facing * (move.advance ?? 0) : 0;
@@ -249,9 +285,30 @@ function move(f: FighterState): void {
       f.y = 0;
       f.vy = 0;
       f.vx = 0;
-      if (f.action === 'jump' || f.action === 'attack') setAction(f, 'land');
+      if (f.action === 'jump' || f.action === 'attack') {
+        const lag = f.move ? getDef(f.def).moves[f.move].landing : undefined;
+        setAction(f, 'land');
+        f.stun = lag ?? LAND_TICKS;
+      }
     }
   }
+}
+
+function moveProjectiles(s: GameState): void {
+  for (const p of s.projectiles) {
+    const def = getDef(s.fighters[p.owner].def).moves[p.move];
+    const { gravity, bounce } = def.projectile!;
+    const radius = -def.hitbox.y * U;
+    p.life--;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy -= gravity;
+    if (p.y <= radius) {
+      p.y = radius;
+      p.vy = bounce;
+    }
+  }
+  s.projectiles = s.projectiles.filter((p) => p.life > 0 && p.x > 0 && p.x < STAGE_WIDTH);
 }
 
 function clampToStage(f: FighterState): void {
@@ -333,6 +390,7 @@ function advancePhase(s: GameState): void {
         s.phaseTicks = 0;
         s.roundTicks = ROUND_TICKS;
         s.winner = null;
+        s.projectiles = [];
         s.fighters = [createFighter(s.fighters[0].def, 0), createFighter(s.fighters[1].def, 1)];
       }
     }
@@ -360,6 +418,7 @@ export function step(prev: GameState, inputs: readonly [Input, Input]): GameStat
   move(s.fighters[0]);
   move(s.fighters[1]);
   separate(s);
+  moveProjectiles(s);
   if (s.phase === 'fight') {
     resolveCombat(s);
     checkRoundOver(s);

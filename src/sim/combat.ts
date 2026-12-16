@@ -1,5 +1,5 @@
 import { getDef } from '../fighters';
-import { Btn, U, type Box, type FighterState, type GameState, type MoveDef } from './types';
+import { Btn, U, type Box, type FighterState, type GameState, type MoveDef, type Projectile } from './types';
 
 /** An axis-aligned box in stage units. y is height above the floor. */
 export interface WorldBox {
@@ -30,24 +30,34 @@ export function currentMove(f: FighterState): MoveDef | null {
 export function hurtboxes(f: FighterState): WorldBox[] {
   if (f.invuln > 0 || ['knockdown', 'ko', 'grabbed', 'throw', 'win'].includes(f.action)) return [];
   const { stand, crouch, air } = getDef(f.def).hurtboxes;
-  const boxes = f.y > 0 ? air : f.action === 'crouch' ? crouch : stand;
+  const boxes = f.y > 0 ? air : f.action === 'crouch' || currentMove(f)?.crouching ? crouch : stand;
   return boxes.map((b) => toWorld(f, b));
 }
 
 /** The live hitbox, or null outside active frames. */
 export function activeHitbox(f: FighterState): WorldBox | null {
   const m = currentMove(f);
-  if (!m || f.action !== 'attack') return null;
+  if (!m || m.projectile || f.action !== 'attack') return null;
   if (f.frame < m.startup || f.frame >= m.startup + m.active) return null;
   return toWorld(f, m.hitbox);
 }
 
-function isBlocking(f: FighterState, attacker: FighterState): boolean {
+export function projectileBox(s: GameState, p: Projectile): WorldBox {
+  const b = getDef(s.fighters[p.owner].def).moves[p.move].hitbox;
+  const left = p.x + b.x * U;
+  const bottom = p.y + b.y * U;
+  return { left, right: left + b.w * U, bottom, top: bottom + b.h * U };
+}
+
+/** `dir` is the way the attack is travelling, so blocking means holding that way. */
+function isBlocking(f: FighterState, dir: 1 | -1, move: MoveDef): boolean {
   if (f.y > 0) return false;
   if (f.action === 'blockstun') return true;
   if (!['idle', 'walkForward', 'walkBack', 'crouch'].includes(f.action)) return false;
-  const away = attacker.x > f.x ? Btn.Left : Btn.Right;
-  return (f.prevInput & away) !== 0;
+  const crouching = (f.prevInput & Btn.Down) !== 0;
+  if (move.height === 'low' && !crouching) return false;
+  if (move.height === 'overhead' && crouching) return false;
+  return (f.prevInput & (dir === 1 ? Btn.Right : Btn.Left)) !== 0;
 }
 
 function canBeGrabbed(f: FighterState): boolean {
@@ -59,11 +69,15 @@ export function setAction(f: FighterState, action: FighterState['action']): void
   f.frame = 0;
   f.move = null;
   f.hasHit = false;
+  f.armourUsed = false;
 }
 
 interface Contact {
   attacker: 0 | 1;
   move: MoveDef;
+  dir: 1 | -1;
+  /** Set when something thrown made the contact, rather than the attacker. */
+  projectile?: Projectile;
   x: number;
   y: number;
 }
@@ -77,16 +91,48 @@ function findContact(s: GameState, i: 0 | 1): Contact | null {
   if (move.grab && !canBeGrabbed(d)) return null;
   for (const h of hurtboxes(d)) {
     if (overlaps(box, h)) {
-      const mid = (p: number, q: number) => Math.round((p + q) / 2);
-      return {
-        attacker: i,
-        move,
-        x: mid(Math.max(box.left, h.left), Math.min(box.right, h.right)),
-        y: mid(Math.max(box.bottom, h.bottom), Math.min(box.top, h.top)),
-      };
+      const dir = d.x === a.x ? a.facing : d.x > a.x ? 1 : -1;
+      return { attacker: i, move, dir, ...centreOfOverlap(box, h) };
     }
   }
   return null;
+}
+
+function centreOfOverlap(a: WorldBox, b: WorldBox): { x: number; y: number } {
+  const mid = (p: number, q: number) => Math.round((p + q) / 2);
+  return {
+    x: mid(Math.max(a.left, b.left), Math.min(a.right, b.right)),
+    y: mid(Math.max(a.bottom, b.bottom), Math.min(a.top, b.top)),
+  };
+}
+
+/** Projectiles that touch each other cancel out. */
+function clashProjectiles(s: GameState): void {
+  const mine = s.projectiles.find((p) => p.owner === 0);
+  const theirs = s.projectiles.find((p) => p.owner === 1);
+  if (!mine || !theirs) return;
+  const a = projectileBox(s, mine);
+  const b = projectileBox(s, theirs);
+  if (!overlaps(a, b)) return;
+  s.projectiles = [];
+  s.events.push({ type: 'clash', ...centreOfOverlap(a, b) });
+}
+
+function findProjectileContacts(s: GameState): Contact[] {
+  const contacts: Contact[] = [];
+  for (const p of s.projectiles) {
+    const box = projectileBox(s, p);
+    const hurt = hurtboxes(s.fighters[p.owner === 0 ? 1 : 0]).find((h) => overlaps(box, h));
+    if (!hurt) continue;
+    contacts.push({
+      attacker: p.owner,
+      move: getDef(s.fighters[p.owner].def).moves[p.move],
+      dir: p.vx > 0 ? 1 : -1,
+      projectile: p,
+      ...centreOfOverlap(box, hurt),
+    });
+  }
+  return contacts;
 }
 
 /** Knock a fighter off their feet. `speed` is signed. */
@@ -110,15 +156,27 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   const di = c.attacker === 0 ? 1 : 0;
   const a = s.fighters[c.attacker];
   const d = s.fighters[di];
-  const dir = d.x === a.x ? a.facing : d.x > a.x ? 1 : -1;
-  const { move } = c;
-  a.hasHit = true;
+  const { move, dir } = c;
+  if (c.projectile) s.projectiles = s.projectiles.filter((p) => p !== c.projectile);
+  else a.hasHit = true;
 
   // Against a wall the defender can't slide back, so the attacker does instead.
   const room = dir === 1 ? STAGE_WIDTH - d.x : d.x;
-  if (room < (getDef(d.def).halfWidth + 8) * U) a.push = -dir * Math.floor(move.knockback / 2);
+  if (!c.projectile && room < (getDef(d.def).halfWidth + 8) * U) a.push = -dir * Math.floor(move.knockback / 2);
 
   s.hitstop = Math.max(s.hitstop, move.hitstop);
+
+  const own = currentMove(d);
+  const halfDamage = Math.ceil(move.damage / 2);
+  if (
+    own?.armour && d.action === 'attack' && !d.armourUsed &&
+    d.frame < own.startup + own.active && d.health > halfDamage
+  ) {
+    d.armourUsed = true;
+    d.health -= halfDamage;
+    s.events.push({ type: 'armour', x: c.x, y: c.y, target: di, strength: move.hitstop });
+    return;
+  }
   s.events.push({ type: blocked ? 'block' : 'hit', x: c.x, y: c.y, target: di, strength: move.hitstop });
 
   if (blocked) {
@@ -142,12 +200,15 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
 
 /** Find every contact first, then apply, so neither player gets priority from their slot. */
 export function resolveCombat(s: GameState): void {
-  const contacts = [findContact(s, 0), findContact(s, 1)].filter((c): c is Contact => c !== null);
+  clashProjectiles(s);
+  const contacts = [findContact(s, 0), findContact(s, 1), ...findProjectileContacts(s)].filter(
+    (c): c is Contact => c !== null,
+  );
   const strikes = contacts.filter((c) => !c.move.grab);
   const grabs = contacts.filter((c) => c.move.grab);
 
   const blocked = strikes.map((c) =>
-    isBlocking(s.fighters[c.attacker === 0 ? 1 : 0], s.fighters[c.attacker]),
+    isBlocking(s.fighters[c.attacker === 0 ? 1 : 0], c.dir, c.move),
   );
   strikes.forEach((c, i) => applyStrike(s, c, blocked[i]));
   if (strikes.length > 0) return; // A strike beats a grab.

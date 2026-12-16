@@ -2,15 +2,26 @@ import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
 import { DogRenderer } from '../render/drawDog';
-import { THROW_HOLD, activeHitbox, hurtboxes, type WorldBox } from '../sim/combat';
+import { THROW_HOLD, activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
-import { TICKS_PER_SECOND, U, type GameEvent, type GameState } from '../sim/types';
+import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
 
 export const VIEW_W = 960;
 export const VIEW_H = 540;
 const FLOOR = 455;
 const TICK_MS = 1000 / TICKS_PER_SECOND;
 const BAR_W = 370;
+const MOVE_LIST: [MoveId, string][] = [
+  ['light', 'Light'],
+  ['heavy', 'Heavy'],
+  ['crouchLight', 'Down + Light'],
+  ['crouchHeavy', 'Down + Heavy'],
+  ['airLight', 'Jump, Light'],
+  ['airHeavy', 'Jump, Heavy'],
+  ['special', 'Special'],
+  ['backSpecial', 'Back + Special'],
+  ['downSpecial', 'Down + Special'],
+];
 const FONT = 'Impact, "Arial Black", sans-serif';
 
 interface Particle {
@@ -29,6 +40,9 @@ export class FightScene extends Phaser.Scene {
   state!: GameState;
   private vsCpu = true;
   private showBoxes = false;
+  /** The move list is open, which also pauses the fight. */
+  private paused = false;
+  private moveList!: Phaser.GameObjects.Container;
   private accumulator = 0;
   private controls!: Controls;
   private dogs!: [DogRenderer, DogRenderer];
@@ -69,12 +83,13 @@ export class FightScene extends Phaser.Scene {
     this.add
       .text(
         VIEW_W / 2, VIEW_H - 16,
-        'P1  WASD + F G H      P2  Arrows + J K L      hold away = block      double-tap = dash      1 CPU   2 Two players   R Rematch   ` Boxes',
+        'P1  WASD + F G H      P2  Arrows + J K L      hold away = block      double-tap = dash      M Moves   1 CPU   2 Two players   R Rematch   ` Boxes',
         { fontFamily: 'system-ui, sans-serif', fontSize: 12, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
       .setDepth(10);
 
+    this.moveList = this.buildMoveList();
     this.controls = new Controls((code) => this.onCommand(code));
     this.newMatch();
   }
@@ -90,7 +105,10 @@ export class FightScene extends Phaser.Scene {
   }
 
   private onCommand(code: string): void {
-    if (code === 'Digit1' || code === 'Digit2') {
+    if (code === 'KeyM' || (code === 'Escape' && this.paused)) {
+      this.paused = !this.paused;
+      this.moveList.setVisible(this.paused);
+    } else if (code === 'Digit1' || code === 'Digit2') {
       this.vsCpu = code === 'Digit1';
       this.newMatch();
     } else if (code === 'KeyR') {
@@ -100,7 +118,43 @@ export class FightScene extends Phaser.Scene {
     }
   }
 
+  private buildMoveList(): Phaser.GameObjects.Container {
+    const panel = this.add.graphics();
+    panel.fillStyle(0x16202b, 0.93).fillRoundedRect(60, 84, VIEW_W - 120, 410, 14);
+    const items: Phaser.GameObjects.GameObject[] = [panel];
+    const text = (x: number, y: number, str: string, size: number, color: string) =>
+      items.push(
+        this.add.text(x, y, str, { fontFamily: 'system-ui, sans-serif', fontSize: size, color, resolution: 2 }),
+      );
+    ['cockapoo', 'bulldog'].forEach((id, col) => {
+      const def = getDef(id);
+      const x = 90 + col * 400;
+      text(x, 102, def.name, 22, '#ffd34d');
+      MOVE_LIST.forEach(([move, command], row) => {
+        const m = def.moves[move];
+        const notes = [
+          m.height === 'low' && 'low',
+          m.height === 'overhead' && 'overhead',
+          m.grab && 'unblockable grab',
+          m.projectile && 'projectile',
+          m.armour && 'absorbs a hit',
+          m.invuln && 'invincible start',
+          m.knockdown && 'knocks down',
+        ].filter(Boolean);
+        const y = 140 + row * 33;
+        text(x, y, command, 14, '#9fb4c8');
+        text(x + 115, y, m.name, 14, '#ffffff');
+        text(x + 115, y + 16, notes.join(', '), 11, '#8fd08a');
+      });
+    });
+    text(90, 448, 'Block lows crouching (down + away) and overheads standing (away). Everything else can be blocked either way.', 13, '#ffffff');
+    text(90, 468, 'M  Back to the fight', 13, '#ffd34d');
+    return this.add.container(0, 0, items).setDepth(20).setVisible(false);
+  }
+
   private newMatch(): void {
+    this.paused = false;
+    this.moveList.setVisible(false);
     this.state = createMatch({
       fighters: ['cockapoo', 'bulldog'],
       cpu: [false, this.vsCpu],
@@ -117,6 +171,10 @@ export class FightScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    if (this.paused) {
+      this.controls.read(); // Discard presses made while paused.
+      return;
+    }
     const dt = Math.min(delta, 100); // Don't fast-forward after the tab has been hidden.
     this.accumulator += dt;
     while (this.accumulator >= TICK_MS) {
@@ -148,6 +206,10 @@ export class FightScene extends Phaser.Scene {
       case 'block':
         this.burst(x, y, 6, [0x9fe0ff, 0xffffff]);
         break;
+      case 'armour':
+        this.burst(x, y, 10, [0xff5a3d, 0xffd34d]);
+        break;
+      case 'clash':
       case 'tech':
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
         break;
@@ -219,6 +281,28 @@ export class FightScene extends Phaser.Scene {
     }
     this.particles = this.particles.filter((p) => p.life > 0);
 
+    for (const ball of this.state.projectiles) this.drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
+    this.state.fighters.forEach((f) => {
+      const move = currentMove(f);
+      if (f.action !== 'attack' || !move) return;
+      if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
+        // Sound waves from the bark.
+        const t = f.frame - move.startup;
+        const angle = f.facing === 1 ? -0.8 : Math.PI + 0.8;
+        for (let ring = 0; ring < 3; ring++) {
+          const r = 22 + ring * 20 + t * 2.5;
+          g.lineStyle(6 - ring, 0xffffff, Math.max(0, 0.95 - t * 0.06));
+          g.beginPath().arc(f.x / U + f.facing * 22, FLOOR - 100, r, angle - 0.65, angle + 0.65).strokePath();
+        }
+      }
+      if (move.armour && !f.armourUsed && f.frame < move.startup + move.active) {
+        g.lineStyle(4, 0xff5a3d, 0.5 + 0.4 * Math.sin(f.frame * 0.8));
+        g.strokeEllipse(f.x / U + f.facing * 12, FLOOR - 52, 150, 120);
+      }
+      if (move.projectile && f.frame < move.startup)
+        this.drawBall(g, f.x / U - f.facing * 24, FLOOR - 118, 0);
+    });
+
     if (!this.showBoxes) return;
     const box = (b: WorldBox, colour: number) => {
       const args = [b.left / U, FLOOR - b.top / U, (b.right - b.left) / U, (b.top - b.bottom) / U] as const;
@@ -230,6 +314,13 @@ export class FightScene extends Phaser.Scene {
       const hit = activeHitbox(f);
       if (hit) box(hit, 0xff2d2d);
     }
+    for (const p of this.state.projectiles) box(projectileBox(this.state, p), 0xff2d2d);
+  }
+
+  private drawBall(g: Phaser.GameObjects.Graphics, x: number, y: number, spin: number): void {
+    g.fillStyle(0x4b5a14).fillCircle(x, y, 12);
+    g.fillStyle(0xd4ee3a).fillCircle(x, y, 10);
+    g.lineStyle(2, 0xffffff).beginPath().arc(x + Math.cos(spin) * 9, y + Math.sin(spin) * 9, 8, spin + 2.2, spin + 4.1).strokePath();
   }
 
   private drawHud(dt: number): void {

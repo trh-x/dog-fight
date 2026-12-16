@@ -4,7 +4,7 @@ import type { FighterDef } from '../sim/types';
 export const bulldog: FighterDef = {
   id: 'bulldog',
   name: 'BULLDOG',
-  health: 115,
+  health: 110,
   walkForward: 290,
   walkBack: 220,
   dashSpeed: 780,
@@ -29,7 +29,7 @@ export const bulldog: FighterDef = {
     heavy: {
       name: 'Big Haymaker',
       startup: 14, active: 5, recovery: 24,
-      damage: 15, hitstun: 24, blockstun: 17, knockback: 850, hitstop: 13,
+      damage: 13, hitstun: 24, blockstun: 17, knockback: 850, hitstop: 13,
       hitbox: { x: 20, y: 50, w: 100, h: 50 },
       advance: 200,
     },
@@ -40,11 +40,48 @@ export const bulldog: FighterDef = {
       hitbox: { x: 10, y: 10, w: 78, h: 100 },
       grab: true,
     },
-    air: {
+    crouchLight: {
+      name: 'Toe Stomp',
+      startup: 7, active: 3, recovery: 11,
+      damage: 5, hitstun: 16, blockstun: 11, knockback: 300, hitstop: 6,
+      hitbox: { x: 15, y: 0, w: 72, h: 26 },
+      height: 'low', crouching: true,
+      cancels: ['crouchHeavy', 'heavy'],
+    },
+    crouchHeavy: {
+      name: 'Log Roll',
+      startup: 13, active: 5, recovery: 25,
+      damage: 10, hitstun: 24, blockstun: 15, knockback: 600, hitstop: 11,
+      hitbox: { x: 10, y: 0, w: 105, h: 32 },
+      height: 'low', crouching: true, knockdown: true,
+    },
+    backSpecial: {
+      name: 'Bull Rush',
+      startup: 16, active: 18, recovery: 26,
+      damage: 14, hitstun: 24, blockstun: 16, knockback: 800, hitstop: 12,
+      hitbox: { x: 15, y: 15, w: 55, h: 85 },
+      advance: 760, armour: true, knockdown: true,
+    },
+    downSpecial: {
+      name: 'Big Bark',
+      startup: 8, active: 8, recovery: 22,
+      damage: 10, hitstun: 24, blockstun: 14, knockback: 700, hitstop: 9,
+      hitbox: { x: 0, y: 80, w: 105, h: 105 },
+      knockdown: true,
+    },
+    airLight: {
+      name: 'Drop Elbow',
+      startup: 5, active: 10, recovery: 10,
+      damage: 7, hitstun: 18, blockstun: 13, knockback: 340, hitstop: 7,
+      hitbox: { x: 5, y: 12, w: 70, h: 46 },
+      height: 'overhead',
+    },
+    airHeavy: {
       name: 'Belly Flop',
       startup: 7, active: 16, recovery: 12,
       damage: 11, hitstun: 22, blockstun: 15, knockback: 480, hitstop: 10,
       hitbox: { x: -40, y: -8, w: 84, h: 50 },
+      height: 'overhead',
     },
   },
 };

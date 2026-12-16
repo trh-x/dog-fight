@@ -25,7 +25,18 @@ export interface Box {
   h: number;
 }
 
-export type MoveId = 'light' | 'heavy' | 'special' | 'air';
+export type AttackButton = 'light' | 'heavy' | 'special';
+
+export type MoveId =
+  | 'light'
+  | 'heavy'
+  | 'crouchLight'
+  | 'crouchHeavy'
+  | 'airLight'
+  | 'airHeavy'
+  | 'special'
+  | 'backSpecial'
+  | 'downSpecial';
 
 export interface MoveDef {
   name: string;
@@ -48,6 +59,42 @@ export interface MoveDef {
   knockdown?: boolean;
   /** Ignores blocking, but only catches opponents who are on the ground and not stunned. */
   grab?: boolean;
+  /** Lows must be blocked crouching, overheads standing. Anything else can be blocked either way. */
+  height?: 'low' | 'overhead';
+  /** Performed crouching, so uses the crouching hurtboxes. */
+  crouching?: boolean;
+  /** Absorbs one hit, at half damage, until the active frames are over. */
+  armour?: boolean;
+  /** Ticks from the start during which nothing can hit the attacker. */
+  invuln?: number;
+  /** Leaves the ground at this speed when the active frames begin. */
+  rise?: number;
+  /** Ticks of recovery on landing, for moves that end in the air. */
+  landing?: number;
+  /** Throws something instead of striking. The hitbox is then relative to its centre. */
+  projectile?: ProjectileDef;
+}
+
+export interface ProjectileDef {
+  /** Where it appears, in pixels relative to the thrower. */
+  x: number;
+  y: number;
+  /** Speeds in units/tick. */
+  speed: number;
+  gravity: number;
+  bounce: number;
+  /** Ticks before it disappears. */
+  life: number;
+}
+
+export interface Projectile {
+  owner: 0 | 1;
+  move: MoveId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 export interface FighterDef {
@@ -109,7 +156,10 @@ export interface FighterState {
   /** Hits taken in the current combo. */
   comboTaken: number;
   prevInput: Input;
-  buffered: MoveId | null;
+  armourUsed: boolean;
+  buffered: AttackButton | null;
+  /** Everything held when the buffered button was pressed, which picks the move. */
+  bufferedInput: Input;
   bufferTtl: number;
   tapDir: number;
   tapTtl: number;
@@ -119,15 +169,15 @@ export interface FighterState {
 
 export interface CpuState {
   rng: number;
-  hold: 'none' | 'forward' | 'back' | 'crouch' | 'jump';
+  hold: 'none' | 'forward' | 'back' | 'crouchBack' | 'crouch' | 'jump';
   timer: number;
   /** Already decided how to react to the opponent's current attack. */
   reacted: boolean;
 }
 
 export type GameEvent =
-  | { type: 'hit' | 'block'; x: number; y: number; target: 0 | 1; strength: number }
-  | { type: 'grab' | 'throw' | 'tech' | 'ko'; x: number; y: number };
+  | { type: 'hit' | 'block' | 'armour'; x: number; y: number; target: 0 | 1; strength: number }
+  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash'; x: number; y: number };
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 
@@ -142,6 +192,7 @@ export interface GameState {
   winner: 0 | 1 | null;
   hitstop: number;
   fighters: [FighterState, FighterState];
+  projectiles: Projectile[];
   cpu: [CpuState | null, CpuState | null];
   /** Things that happened this tick, for effects and (later) sound. */
   events: GameEvent[];
