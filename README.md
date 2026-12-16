@@ -9,6 +9,10 @@ npm test         # simulation tests
 npm run build    # type-check and build to dist/
 ```
 
+## Deploying
+
+Run `npm run build`, then upload the contents of `dist/` to any folder on a static host. Paths are relative, so the folder name doesn't matter. Delete the folder's old `assets/` first, because file names change with each build.
+
 ## Controls
 
 | | Move / jump / crouch | Light / heavy / special |
