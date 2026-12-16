@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import { FIGHTERS } from '../src/fighters';
+import { STAGE_WIDTH } from '../src/sim/combat';
+import { MAX_ROUNDS, createMatch, step } from '../src/sim/step';
+import { Btn, U, type GameState, type MoveId } from '../src/sim/types';
+
+/** A match already in the fight phase with the fighters `gap` pixels apart, centre to centre. */
+function fight(p1 = 'cockapoo', p2 = 'bulldog', gap = 90): GameState {
+  let s = createMatch({ fighters: [p1, p2] });
+  while (s.phase !== 'fight') s = step(s, [0, 0]);
+  s.fighters[0].x = 400 * U;
+  s.fighters[1].x = (400 + gap) * U;
+  return s;
+}
+
+function run(s: GameState, ticks: number, p1: number | ((t: number, s: GameState) => number) = 0, p2 = 0) {
+  const events = [];
+  for (let t = 0; t < ticks; t++) {
+    s = step(s, [typeof p1 === 'function' ? p1(t, s) : p1, p2]);
+    events.push(...s.events);
+  }
+  return { s, events };
+}
+
+const tap = (button: number) => (t: number) => (t === 0 ? button : 0);
+
+describe('determinism', () => {
+  it('gives identical state for the same seed and inputs, without mutating the input state', () => {
+    const play = () => {
+      let s = createMatch({ fighters: ['cockapoo', 'bulldog'], cpu: [true, true], seed: 42 });
+      for (let i = 0; i < 3000; i++) s = step(s, [0, 0]);
+      return s;
+    };
+    expect(play()).toEqual(play());
+    const s = fight();
+    const copy = structuredClone(s);
+    step(s, [Btn.Light, Btn.Left]);
+    expect(s).toEqual(copy);
+  });
+
+  it('keeps every number an integer', () => {
+    let s = createMatch({ fighters: ['cockapoo', 'bulldog'], cpu: [true, true], seed: 9 });
+    for (let i = 0; i < 2000; i++) {
+      s = step(s, [0, 0]);
+      for (const f of s.fighters)
+        for (const v of [f.x, f.y, f.vx, f.vy, f.push, f.health]) expect(Number.isInteger(v)).toBe(true);
+    }
+  });
+});
+
+describe('combat', () => {
+  it('hits on the first active frame and only once', () => {
+    const { light } = FIGHTERS.cockapoo.moves;
+    const start = fight();
+    const before = run(start, light.startup, tap(Btn.Light));
+    expect(before.events).toHaveLength(0);
+    const after = run(start, 40, tap(Btn.Light));
+    expect(after.events.filter((e) => e.type === 'hit')).toHaveLength(1);
+    expect(after.s.fighters[1].health).toBe(FIGHTERS.bulldog.health - light.damage);
+  });
+
+  it('whiffs out of range', () => {
+    expect(run(fight('cockapoo', 'bulldog', 300), 40, tap(Btn.Light)).events).toHaveLength(0);
+  });
+
+  it('is blocked by holding away', () => {
+    const { s, events } = run(fight(), 12, tap(Btn.Light), Btn.Right);
+    expect(events.map((e) => e.type)).toEqual(['block']);
+    expect(s.fighters[1].health).toBe(FIGHTERS.bulldog.health);
+  });
+
+  it('lets the grab beat blocking', () => {
+    const { s, events } = run(fight('bulldog', 'cockapoo', 75), 60, tap(Btn.Special), Btn.Right);
+    expect(events.map((e) => e.type)).toEqual(['grab', 'throw']);
+    expect(s.fighters[1].health).toBe(FIGHTERS.cockapoo.health - FIGHTERS.bulldog.moves.special.damage);
+  });
+
+  it('cannot grab a jumping opponent', () => {
+    const start = run(fight('bulldog', 'cockapoo', 75), 6, 0, Btn.Up).s;
+    expect(run(start, 30, tap(Btn.Special)).events).toHaveLength(0);
+  });
+
+  it('breaks simultaneous grabs', () => {
+    const start = fight('bulldog', 'bulldog', 90);
+    const s = step(start, [Btn.Special, Btn.Special]);
+    expect(run(s, 40).events.map((e) => e.type)).toEqual(['tech']);
+  });
+
+  it('lets the cockapoo duck under the bulldog slap', () => {
+    const start = fight('bulldog', 'cockapoo', 80);
+    expect(run(start, 30, tap(Btn.Light), Btn.Down).events).toHaveLength(0);
+    expect(run(start, 30, tap(Btn.Light)).events).toHaveLength(1);
+  });
+
+  it('combos light > heavy > special on the cockapoo, even against someone trying to block', () => {
+    const order: Partial<Record<MoveId, number>> = { light: Btn.Heavy, heavy: Btn.Special };
+    for (const gap of [72, 90, 110]) {
+      let s = step(fight('cockapoo', 'bulldog', gap), [Btn.Light, 0]);
+      const types: string[] = [];
+      for (let t = 0; t < 120; t++) {
+        const f = s.fighters[0];
+        const next = f.hasHit && f.move && s.hitstop === 0 ? (order[f.move] ?? 0) : 0;
+        s = step(s, [next, types.length ? Btn.Right : 0]);
+        types.push(...s.events.map((e) => e.type));
+      }
+      expect(types, `gap ${gap}`).toEqual(['hit', 'hit', 'hit']);
+    }
+  });
+
+  it('has no light-attack infinite, even in the corner', () => {
+    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+      const s = fight(a, b, 80);
+      s.fighters[1].x = STAGE_WIDTH - FIGHTERS[b].halfWidth * U;
+      s.fighters[0].x = s.fighters[1].x - 80 * U;
+      let max = 0;
+      run(s, 400, (t, now) => {
+        max = Math.max(max, now.fighters[1].comboTaken);
+        return t % 2 ? Btn.Light : 0;
+      });
+      expect(max).toBe(1);
+    }
+  });
+});
+
+describe('movement', () => {
+  it('dashes on a double tap', () => {
+    const start = fight('cockapoo', 'bulldog', 400);
+    const { s } = run(start, 5, (t) => (t === 0 || t === 3 ? Btn.Right : 0));
+    expect(s.fighters[0].action).toBe('dash');
+  });
+
+  it('turns to face the opponent after jumping over them', () => {
+    const { s } = run(fight('cockapoo', 'bulldog', 100), 60, (t) => (t < 5 ? Btn.Up | Btn.Right : 0));
+    expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
+    expect(s.fighters[0].facing).toBe(-1);
+    expect(s.fighters[1].facing).toBe(1);
+  });
+
+  it('keeps fighters on stage and apart on the ground in CPU matches', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      let s = createMatch({ fighters: ['cockapoo', 'bulldog'], cpu: [true, true], seed });
+      for (let i = 0; i < 4000; i++) {
+        s = step(s, [0, 0]);
+        for (const f of s.fighters) {
+          const half = FIGHTERS[f.def].halfWidth * U;
+          expect(f.x).toBeGreaterThanOrEqual(half);
+          expect(f.x).toBeLessThanOrEqual(STAGE_WIDTH - half);
+          expect(f.y).toBeGreaterThanOrEqual(0);
+        }
+        const [a, b] = s.fighters;
+        const solid = [a, b].every((f) => !['knockdown', 'ko', 'grabbed'].includes(f.action));
+        if (solid && a.y === 0 && b.y === 0) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(70 * U);
+      }
+    }
+  });
+});
+
+describe('rounds', () => {
+  it('ends the round on a KO and the match after two wins', () => {
+    let s = fight();
+    for (let round = 1; round <= 2; round++) {
+      while (s.phase !== 'fight') s = step(s, [0, 0]);
+      s.fighters[0].x = 400 * U;
+      s.fighters[1].x = 490 * U;
+      s.fighters[1].health = 1;
+      s = run(s, 12, tap(Btn.Light)).s;
+      expect(s.phase).toBe('roundEnd');
+      expect(s.fighters[1].action).toBe('ko');
+      expect(s.wins).toEqual([round, 0]);
+    }
+    s = run(s, 400).s;
+    expect(s.phase).toBe('matchEnd');
+    expect(s.winner).toBe(0);
+  });
+
+  it('decides a timeout by share of health left', () => {
+    const s = fight('cockapoo', 'bulldog', 300);
+    s.roundTicks = 1;
+    s.fighters[0].health = 90; // 90%
+    s.fighters[1].health = 100; // 83%
+    expect(step(s, [0, 0]).winner).toBe(0);
+  });
+
+  it('counts a double KO as a draw', () => {
+    const s = fight('cockapoo', 'cockapoo', 80);
+    s.fighters[0].health = s.fighters[1].health = 1;
+    const after = run(step(s, [Btn.Light, Btn.Light]), 20).s;
+    expect(after.phase).toBe('roundEnd');
+    expect(after.winner).toBeNull();
+    expect(after.wins).toEqual([0, 0]);
+  });
+
+  it('ends the match even if every round is a draw', () => {
+    let s = createMatch({ fighters: ['cockapoo', 'bulldog'] });
+    for (let i = 0; i < 30000 && s.phase !== 'matchEnd'; i++) {
+      if (s.phase === 'fight') s.roundTicks = 1;
+      s = step(s, [0, 0]);
+    }
+    expect(s.phase).toBe('matchEnd');
+    expect(s.round).toBe(MAX_ROUNDS);
+    expect(s.winner).toBeNull();
+  });
+});
+
+describe('CPU', () => {
+  it('finishes matches, and neither fighter always wins', () => {
+    const wins = [0, 0];
+    const seeds = 60;
+    for (let seed = 1; seed <= seeds; seed++) {
+      let s = createMatch({ fighters: ['cockapoo', 'bulldog'], cpu: [true, true], seed: seed * 1237 });
+      while (s.phase !== 'matchEnd') s = step(s, [0, 0]);
+      if (s.winner !== null) wins[s.winner]++;
+    }
+    expect(wins[0]).toBeGreaterThan(seeds * 0.2);
+    expect(wins[1]).toBeGreaterThan(seeds * 0.2);
+  }, 60000);
+});
+
+describe('fighter data', () => {
+  it.each(Object.entries(FIGHTERS))('%s is valid', (id, def) => {
+    expect(def.id).toBe(id);
+    for (const boxes of Object.values(def.hurtboxes)) expect(boxes.length).toBeGreaterThan(0);
+    for (const [moveId, m] of Object.entries(def.moves)) {
+      for (const n of [m.startup, m.active, m.recovery, m.damage, m.knockback])
+        expect(n, moveId).toBeGreaterThan(0);
+      expect(m.hitbox.w * m.hitbox.h).toBeGreaterThan(0);
+      for (const c of m.cancels ?? [])
+        expect(def.moves[c].startup, `${moveId} > ${c} should combo`).toBeLessThan(m.hitstun);
+    }
+  });
+});
