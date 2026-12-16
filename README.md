@@ -17,7 +17,7 @@ npm run build    # type-check and build to dist/
 | P2 | Arrows | J / K / L |
 
 Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
-`M` move list (pauses), `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
+`M` move list (pauses), `C` swap dogs (restarts the match), `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves
 
@@ -51,5 +51,5 @@ Combos: light > heavy > special (Cockapoo), down + light > down + heavy (both).
 
 1. Copy a file in `src/fighters/`, edit it, and register it in `src/fighters/index.ts`. Box sizes are in pixels from the feet, speeds are in 1/100 pixel per tick, and durations are in ticks.
 2. Add a look to `LOOKS` in `src/render/drawDog.ts`. Humans will want their own renderer.
-3. Pick it in `newMatch` in `src/scenes/FightScene.ts` (there is no character select yet).
+3. Add it to `picks` in `src/scenes/FightScene.ts` (there is no character select yet).
 4. Run `npm test`, which checks every fighter's data, including that its cancels really combo.

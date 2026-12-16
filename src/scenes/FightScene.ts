@@ -42,6 +42,8 @@ export class FightScene extends Phaser.Scene {
   /** The simulation state being shown. Everything else here is presentation only. */
   state!: GameState;
   private vsCpu = true;
+  /** Who P1 and P2 (or the CPU) are playing as. */
+  private picks: [string, string] = ['cockapoo', 'bulldog'];
   private showBoxes = false;
   /** The move list is open, which also pauses the fight. */
   private paused = false;
@@ -91,8 +93,8 @@ export class FightScene extends Phaser.Scene {
     this.add
       .text(
         VIEW_W / 2, VIEW_H - 16,
-        'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      hold away = block      double-tap = dash      M Moves   1 CPU   2 Two players   R Rematch   ` Boxes',
-        { fontFamily: 'system-ui, sans-serif', fontSize: 12, color: '#ffffff', resolution: 2 },
+        'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Swap dogs   M Moves   1 CPU   2 Two players   R Rematch   ` Boxes',
+        { fontFamily: 'system-ui, sans-serif', fontSize: 11.5, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
       .setDepth(10);
@@ -118,6 +120,9 @@ export class FightScene extends Phaser.Scene {
       this.moveList.setVisible(this.paused);
     } else if (code === 'Digit1' || code === 'Digit2') {
       this.vsCpu = code === 'Digit1';
+      this.newMatch();
+    } else if (code === 'KeyC') {
+      this.picks = [this.picks[1], this.picks[0]];
       this.newMatch();
     } else if (code === 'KeyR') {
       this.newMatch();
@@ -165,7 +170,7 @@ export class FightScene extends Phaser.Scene {
     this.paused = false;
     this.moveList.setVisible(false);
     this.state = createMatch({
-      fighters: ['cockapoo', 'bulldog'],
+      fighters: this.picks,
       cpu: [false, this.vsCpu],
       seed: Date.now() >>> 0,
     });
