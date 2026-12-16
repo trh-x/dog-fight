@@ -27,8 +27,16 @@ export function currentMove(f: FighterState): MoveDef | null {
   return f.move ? getDef(f.def).moves[f.move] : null;
 }
 
+/** Ticks a burrowing fighter takes to dig down. */
+export const DIG_TICKS = 8;
+
+export function isUnderground(f: FighterState): boolean {
+  const m = currentMove(f);
+  return f.action === 'attack' && !!m?.burrow && f.frame >= DIG_TICKS && f.frame < m.startup;
+}
+
 export function hurtboxes(f: FighterState): WorldBox[] {
-  if (f.invuln > 0 || ['knockdown', 'ko', 'grabbed', 'throw', 'win'].includes(f.action)) return [];
+  if (f.invuln > 0 || isUnderground(f) || ['knockdown', 'ko', 'grabbed', 'throw', 'win'].includes(f.action)) return [];
   const { stand, crouch, air } = getDef(f.def).hurtboxes;
   const move = currentMove(f);
   const low = f.action === 'crouch' || move?.crouching || f.frame < (move?.duckTicks ?? 0);

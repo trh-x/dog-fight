@@ -1,6 +1,6 @@
 # Dog Fight
 
-A 2D fighting game where the fighters are dogs. Prototype: Cockapoo vs Bulldog, with placeholder art.
+A 2D fighting game where the fighters are dogs. Prototype with three dogs (Cockapoo, Bulldog and Dachshund) and placeholder art.
 
 ```
 npm install
@@ -17,23 +17,24 @@ npm run build    # type-check and build to dist/
 | P2 | Arrows | J / K / L |
 
 Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
-`M` move list (pauses), `C` swap dogs (restarts the match), `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
+`M` move list (pauses), On the select screen, move left and right and press an attack button to choose.
+`C` choose dogs, `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves
 
-| Input | Cockapoo | Bulldog |
-|---|---|---|
-| Light | Paw Jab | Jowl Slap |
-| Heavy | Walkies Kick | Big Haymaker |
-| Down + light | Ankle Nip (low) | Toe Stomp (low) |
-| Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) |
-| Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) |
-| Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) |
-| Light + heavy together | Chew Toy (throw) | Tug of War (throw) |
-| Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) |
-| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) |
-| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) |
-| Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) |
+| Input | Cockapoo | Bulldog | Dachshund |
+|---|---|---|---|
+| Light | Paw Jab | Jowl Slap | Nose Boop |
+| Heavy | Walkies Kick | Big Haymaker | Timber! |
+| Down + light | Ankle Nip (low) | Toe Stomp (low) | Ankle Biter (low) |
+| Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) | Trip Hazard (low, knocks down) |
+| Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) | Ear Flap (overhead) |
+| Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) | Sausage Drop (overhead) |
+| Light + heavy together | Chew Toy (throw) | Tug of War (throw) | Blanket Burrito (throw) |
+| Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) | Sausage Slide (throws behind) |
+| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Sausage Roll (low, ducks under attacks) |
+| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) |
+| Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) | Full Stretch (hits jumpers) |
 
 Hold away to block. Lows must be blocked crouching and overheads standing; anything else can be blocked either way.
 
@@ -50,6 +51,6 @@ Combos: light > heavy > special (Cockapoo), down + light > down + heavy (both).
 ## Adding a fighter
 
 1. Copy a file in `src/fighters/`, edit it, and register it in `src/fighters/index.ts`. Box sizes are in pixels from the feet, speeds are in 1/100 pixel per tick, and durations are in ticks.
-2. Add a look to `LOOKS` in `src/render/drawDog.ts`. Humans will want their own renderer.
-3. Add it to `picks` in `src/scenes/FightScene.ts` (there is no character select yet).
+2. Add a look to `LOOKS` (and `ALT_COLOURS`, and `THROW_STYLES` for custom throws) in `src/render/drawDog.ts`. Humans will want their own renderer.
+3. It appears on the select screen by itself.
 4. Run `npm test`, which checks every fighter's data, including that its cancels really combo.

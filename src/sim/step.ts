@@ -3,6 +3,7 @@ import { cpuInput } from './cpu';
 import {
   STAGE_WIDTH,
   checkThrowBreak,
+  isUnderground,
   dealDamage,
   launch,
   resolveCombat,
@@ -35,6 +36,8 @@ const WAKEUP_INVULN = 12;
 const THROW_RECOVERY = 18;
 /** How far apart the two presses of light + heavy can be. */
 const CHORD_TICKS = 4;
+/** A burrower commits to where it will surface this long beforehand, so it can be dodged. */
+const BURROW_LOCK_TICKS = 10;
 /** Where a back throw lets go, in pixels behind the thrower. */
 export const BACK_THROW_X = 55;
 
@@ -254,6 +257,13 @@ function act(s: GameState, i: 0 | 1): void {
       }
       const airborne = f.y > 0;
       if (!airborne) f.vx = f.frame < move.startup + move.active ? f.facing * (move.advance ?? 0) : 0;
+      if (move.burrow && isUnderground(f)) {
+        // Tunnel to just in front of the opponent, on the side we started from.
+        const distance = foe.x - f.facing * 25 * U - f.x;
+        const { speed } = move.burrow;
+        const locked = f.frame >= move.startup - BURROW_LOCK_TICKS;
+        f.vx = locked ? 0 : Math.max(-speed, Math.min(speed, distance));
+      }
       if (f.frame >= move.startup + move.active + move.recovery) {
         if (airborne) setAction(f, 'jump');
         else chooseAction(f, foe);
@@ -345,6 +355,7 @@ function separate(s: GameState): void {
   clampToStage(b);
   const passThrough = ['knockdown', 'ko', 'grabbed'];
   if (passThrough.includes(a.action) || passThrough.includes(b.action)) return;
+  if (isUnderground(a) || isUnderground(b)) return;
   if (Math.abs(a.y - b.y) > 90 * U) return;
   const minGap = (getDef(a.def).halfWidth + getDef(b.def).halfWidth) * U;
   const overlap = minGap - Math.abs(b.x - a.x);

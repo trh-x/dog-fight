@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { SelectScene } from './scenes/SelectScene';
 import { FightScene, VIEW_H, VIEW_W } from './scenes/FightScene';
 
 const game = new Phaser.Game({
@@ -9,7 +10,7 @@ const game = new Phaser.Game({
   height: VIEW_H * 2,
   backgroundColor: '#8fd0ee',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [FightScene],
+  scene: [SelectScene, FightScene],
 });
 
 // Handy for poking at state from the browser console.

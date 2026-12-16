@@ -4,6 +4,7 @@ import type { FighterDef } from '../sim/types';
 export const bulldog: FighterDef = {
   id: 'bulldog',
   name: 'BULLDOG',
+  blurb: 'Slow, strong, grabby',
   health: 110,
   walkForward: 290,
   walkBack: 220,

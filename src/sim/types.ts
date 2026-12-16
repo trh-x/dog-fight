@@ -77,6 +77,8 @@ export interface MoveDef {
   landing?: number;
   /** Throws something instead of striking. The hitbox is then relative to its centre. */
   projectile?: ProjectileDef;
+  /** Digs down, tunnels towards the opponent untouchable, and surfaces when the active frames begin. */
+  burrow?: { speed: number };
 }
 
 export interface GrabDef {
@@ -113,6 +115,8 @@ export interface Projectile {
 export interface FighterDef {
   id: string;
   name: string;
+  /** A few words for the select screen. */
+  blurb: string;
   health: number;
   /** Speeds in units/tick. */
   walkForward: number;

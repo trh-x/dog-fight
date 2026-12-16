@@ -4,6 +4,10 @@ import { STAGE_WIDTH } from '../src/sim/combat';
 import { MAX_ROUNDS, createMatch, step } from '../src/sim/step';
 import { Btn, U, type GameState, type MoveId } from '../src/sim/types';
 
+/** Every fighter against every other, both ways round. */
+const IDS = Object.keys(FIGHTERS);
+const PAIRS = IDS.flatMap((a) => IDS.filter((b) => b !== a).map((b) => [a, b]));
+
 /** A match already in the fight phase with the fighters `gap` pixels apart, centre to centre. */
 function fight(p1 = 'cockapoo', p2 = 'bulldog', gap = 90): GameState {
   let s = createMatch({ fighters: [p1, p2] });
@@ -108,7 +112,7 @@ describe('combat', () => {
   });
 
   it('has no light-attack infinite, even in the corner', () => {
-    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+    for (const [a, b] of PAIRS) {
       const s = fight(a, b, 80);
       s.fighters[1].x = STAGE_WIDTH - FIGHTERS[b].halfWidth * U;
       s.fighters[0].x = s.fighters[1].x - 80 * U;
@@ -216,7 +220,7 @@ describe('directional moves', () => {
   });
 
   it('has no low-attack infinite in the corner', () => {
-    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+    for (const [a, b] of PAIRS) {
       const s = fight(a, b, 80);
       s.fighters[1].x = STAGE_WIDTH - FIGHTERS[b].halfWidth * U;
       s.fighters[0].x = s.fighters[1].x - 80 * U;
@@ -235,7 +239,7 @@ describe('throws', () => {
   const types = (events: { type: string }[]) => events.map((e) => e.type);
 
   it('beats blocking, for both dogs', () => {
-    for (const [a, b] of [['cockapoo', 'bulldog'], ['bulldog', 'cockapoo']]) {
+    for (const [a, b] of PAIRS) {
       const { s, events } = run(fight(a, b, 75), 50, tap(THROW), Btn.Right | Btn.Down);
       expect(types(events)).toEqual(['grab', 'throw']);
       expect(s.fighters[1].health).toBe(FIGHTERS[b].health - FIGHTERS[a].moves.throw.damage);
@@ -387,12 +391,46 @@ describe('rounds', () => {
   });
 });
 
+describe('burrow', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+  const dig = (t: number) => (t === 0 ? Btn.Left | Btn.Special : 0);
+
+  it('surfaces under a distant opponent', () => {
+    expect(types(run(fight('dachshund', 'bulldog', 350), 70, dig).events)).toEqual(['hit']);
+    const cornered = fight('dachshund', 'bulldog', 350);
+    cornered.fighters[1].x = STAGE_WIDTH - FIGHTERS.bulldog.halfWidth * U;
+    cornered.fighters[0].x = cornered.fighters[1].x - 350 * U;
+    expect(types(run(cornered, 70, dig, Btn.Right).events)).toEqual(['block']);
+  });
+
+  it('cannot be hit underground, and can be jumped', () => {
+    const start = fight('dachshund', 'cockapoo', 90);
+    const mash = (from: number, to: number) => {
+      let s = start;
+      const seen: string[] = [];
+      for (let t = 0; t < 43; t++) {
+        s = step(s, [dig(t), t >= from && t < to && t % 2 ? Btn.Light : 0]);
+        seen.push(...types(s.events));
+      }
+      return seen;
+    };
+    expect(mash(9, 34)).toEqual([]);
+    let s = fight('dachshund', 'cockapoo', 200);
+    const seen: string[] = [];
+    for (let t = 0; t < 110; t++) {
+      s = step(s, [dig(t), t >= 34 && t < 40 ? Btn.Up | Btn.Right : 0]);
+      seen.push(...types(s.events));
+    }
+    expect(seen).toEqual([]);
+  });
+});
+
 describe('CPU', () => {
-  it('finishes matches, and neither fighter always wins', () => {
+  it.each(PAIRS.filter(([a, b]) => a < b))('%s vs %s always finishes, and either can win', (a, b) => {
     const wins = [0, 0];
     const seeds = 60;
     for (let seed = 1; seed <= seeds; seed++) {
-      let s = createMatch({ fighters: ['cockapoo', 'bulldog'], cpu: [true, true], seed: seed * 1237 });
+      let s = createMatch({ fighters: [a, b], cpu: [true, true], seed: seed * 1237 });
       while (s.phase !== 'matchEnd') s = step(s, [0, 0]);
       if (s.winner !== null) wins[s.winner]++;
     }

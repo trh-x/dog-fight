@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { currentMove } from '../sim/combat';
+import { currentMove, isUnderground } from '../sim/combat';
 import type { FighterState, MoveDef } from '../sim/types';
 
 type G = Phaser.GameObjects.Graphics;
@@ -21,7 +21,9 @@ interface Look {
   paw: number;
   headY: number;
   headR: number;
-  face: 'curly' | 'jowly';
+  face: 'curly' | 'jowly' | 'long';
+  /** How far the mouth is from the middle of the head, if not worked out from its size. */
+  muzzle?: number;
 }
 
 const LOOKS: Record<string, Look> = {
@@ -33,14 +35,19 @@ const LOOKS: Record<string, Look> = {
     fur: 0xe9e2d6, shade: 0xb9855a, light: 0xffffff, outline: 0x3b2a24, collar: 0xd23b3b,
     hip: 34, shoulder: 76, bodyW: 76, limb: 19, paw: 13, headY: 102, headR: 31, face: 'jowly',
   },
+  dachshund: {
+    fur: 0x7a3f22, shade: 0x55290f, light: 0xe8a765, outline: 0x2a140a, collar: 0x54c25a,
+    hip: 24, shoulder: 66, bodyW: 34, limb: 11, paw: 8, headY: 88, headR: 17, face: 'long', muzzle: 36,
+  },
 };
 
-export type ThrowStyle = 'shake' | 'dig' | 'tug' | 'sit' | 'shove' | 'overhead' | 'slam';
+export type ThrowStyle = 'shake' | 'dig' | 'tug' | 'sit' | 'burrito' | 'slide' | 'shove' | 'overhead' | 'slam';
 
 /** Fighters without an entry get a plain shove and overhead toss. */
 const THROW_STYLES: Record<string, { forward: ThrowStyle; back: ThrowStyle }> = {
   cockapoo: { forward: 'shake', back: 'dig' },
   bulldog: { forward: 'tug', back: 'sit' },
+  dachshund: { forward: 'burrito', back: 'slide' },
 };
 
 /** How a throw is acted out. Only affects drawing. */
@@ -60,6 +67,10 @@ export const DIG_PULL_FRAME = 10;
 export const tugSwing = (frame: number) => Math.sin(frame * 0.55);
 /** Beats of the sitting throw: toss them over, they land, hop up, and down comes the bum. */
 export const SIT = { toss: 10, land: 19, hop: 17, plonk: 27 };
+/** When a burrito is fully rolled, and when it gets tipped over and kicked. */
+export const BURRITO = { start: 10, rolled: 24, tip: 27 };
+/** When the victim gets on the sausage slide. */
+export const SLIDE_START = 10;
 /** Beats of the slam: a few bonks with the rubber chicken, rear up, then one big whack. */
 export const SLAM = { bonks: [8, 15, 22], rear: 26, swing: 30, impact: 33 };
 /** How far into a bonk the chicken is, from 0 (raised) to 1 (landed). */
@@ -99,8 +110,20 @@ function rotatedPoint(look: Look, rot: number, x: number, h: number): Point {
 
 /** The back of the neck, relative to the feet, with x towards the way the dog faces. */
 export function scruffOffset(def: string, rot: number): Point {
-  const look = LOOKS[def] ?? LOOKS.cockapoo;
+  const look = lookFor(def);
   return rotatedPoint(look, rot, -look.bodyW * 0.36, look.shoulder + 10);
+}
+
+/** Colours for P2 when both players pick the same dog. */
+const ALT_COLOURS: Record<string, Partial<Look>> = {
+  cockapoo: { fur: 0x5b5460, shade: 0x3d3743, light: 0xb9b0bd, outline: 0x1f1a24, collar: 0xe86aa6 },
+  bulldog: { fur: 0xc98d4e, shade: 0x7d4a26, light: 0xf4dcb4, collar: 0x3a6fd8 },
+  dachshund: { fur: 0x3f3a44, shade: 0x28232d, light: 0xd98a4a, outline: 0x141118, collar: 0xe85f3a },
+};
+
+function lookFor(def: string, alt = false): Look {
+  const look = LOOKS[def] ?? LOOKS.cockapoo;
+  return alt ? { ...look, ...ALT_COLOURS[def] } : look;
 }
 
 /** Joint targets. y values here are heights above the feet. */
@@ -118,6 +141,12 @@ export interface Pose {
   footFY: number;
   footBX: number;
   footBY: number;
+  /** Extra body length, beyond the usual hip to shoulder. */
+  stretch: number;
+  /** Turns the head against the body, to look ahead while on all fours. */
+  headRot: number;
+  /** How far up a blanket is wrapped, from 0 to 1. */
+  wrap: number;
 }
 
 function poseFor(f: FighterState, look: Look, time: number): Pose {
@@ -128,10 +157,18 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
     rot: 0, sink: breathe, lean: 3, headX: 4, headY: 0,
     handFX: w * 0.5 + 16, handFY: s + 4 + breathe, handBX: w * 0.3 + 10, handBY: s - 8 - breathe,
     footFX: w * 0.38, footFY: 0, footBX: -w * 0.38, footBY: 0,
+    stretch: 0, headRot: 0, wrap: 0,
   };
   // Guard low enough to keep the bulldog's underbite on show.
   if (look.face === 'jowly') p.handFY -= 20;
   const set = (over: Partial<Pose>) => Object.assign(p, over);
+  // On all fours: in this rotated frame +x is down and height is forwards.
+  const allFours = (extend = 0, run = 0) =>
+    set({
+      rot: 1.54, headRot: -1.54, stretch: 16 + extend, sink: 0, lean: 0, headX: -13, headY: 0,
+      handFX: 23, handFY: s + 16 + extend + run, handBX: 23, handBY: s + 4 + extend - run,
+      footFX: 23, footFY: 12 - run, footBX: 23, footBY: run,
+    });
 
   switch (f.action) {
     case 'walkForward':
@@ -145,6 +182,10 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       break;
     }
     case 'crouch':
+      if (look.face === 'long') {
+        allFours();
+        break;
+      }
       set({ sink: look.headY * 0.36, headY: -look.headY * 0.1, footFX: w * 0.55, footBX: -w * 0.55, handFY: s * 0.75, handBY: s * 0.65 });
       break;
     case 'land':
@@ -154,6 +195,10 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       set({ footFX: w * 0.4, footFY: 18, footBX: -w * 0.2, footBY: 10, handFY: s + 22, handBY: s + 14 });
       break;
     case 'dash':
+      if (look.face === 'long') {
+        allFours(6, Math.sin(f.frame * 0.9) * 16);
+        break;
+      }
       // Down on all fours for a proper run.
       set({
         rot: 0.9, sink: 10, lean: 8, headY: -4, headX: 2,
@@ -191,6 +236,20 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         set(held
           ? { lean: 8 + swing * 7, headX: 8 + swing * 13, headY: 2 - swing * 7, sink: 5, handFX: 20, handFY: s - 24, handBX: 4, handBY: s - 26, footFX: w * 0.7, footBX: -w * 0.65 }
           : { lean: 18, headX: 20, headY: -8, sink: 4, handFX: 8, handFY: s - 28, handBX: -w * 0.7, handBY: s - 8, footFX: w * 0.8 });
+        break;
+      }
+      if (style === 'burrito') {
+        // Paws going round and round, then a shove to send the parcel rolling.
+        const spin = f.frame * 0.9;
+        if (f.frame < BURRITO.tip)
+          set({ lean: 8, headX: 6, handFX: 34 + Math.cos(spin) * 9, handFY: s - 12 + Math.sin(spin) * 16, handBX: 34 - Math.cos(spin) * 9, handBY: s - 16 - Math.sin(spin) * 16, footFX: w * 0.6 });
+        else if (held) set({ lean: -8, sink: 10, handFX: 16, handFY: s - 18, handBX: 10, handBY: s - 22 });
+        else set({ lean: 16, headX: 8, handFX: 50, handFY: 34, handBX: 44, handBY: 26, footFX: w * 0.8 });
+        break;
+      }
+      if (style === 'slide') {
+        if (f.frame < SLIDE_START - 2) set({ lean: 8, headX: 10, handFX: 34, handFY: s - 6, handBX: 30, handBY: s - 16 });
+        else allFours(34);
         break;
       }
       if (style === 'tug') {
@@ -245,6 +304,41 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       const out = !windup && f.frame < m.startup + m.active + 3;
       const reach = m.hitbox.x + m.hitbox.w;
       const height = m.hitbox.y + m.hitbox.h / 2;
+      if (look.face === 'long' && f.move !== 'airLight') {
+        switch (f.move) {
+          case 'light':
+            set(out ? { lean: 16, headX: 12, headY: -8, handFX: 12, handFY: s - 20 } : { lean: -6, headX: -4 });
+            break;
+          case 'heavy':
+            // Falls forwards like a log, nose first.
+            if (windup) set({ rot: -0.25, stretch: 6, handFX: 0, handFY: s + 26, handBX: -4, handBY: s + 22 });
+            else if (out) set({ rot: 0.95, stretch: 14, headRot: -0.75, lean: 0, headX: 0, footFX: 14, footBX: 4, handFX: 8, handFY: s - 26, handBX: -2, handBY: s - 26 });
+            break;
+          case 'crouchLight':
+            allFours(out ? 14 : -10);
+            break;
+          case 'crouchHeavy':
+            allFours(out ? 38 : -12);
+            break;
+          case 'airHeavy':
+            allFours(10);
+            set({ rot: 1.5, headRot: -1.3, handFX: 12, handFY: s + 44, handBX: 10, handBY: s + 36, footFX: 8, footFY: -16, footBX: 8, footBY: -22 });
+            break;
+          case 'backSpecial':
+            if (f.frame < m.startup) set({ rot: 1.9, handFX: 16, handFY: s + 34, handBX: 8, handBY: s + 30 });
+            else set({ stretch: 24, handFX: 16, handFY: s + 62, handBX: -14, handBY: s + 62, headX: 0, headY: 4 });
+            break;
+          case 'downSpecial':
+            if (windup) set({ sink: 26, stretch: -8 });
+            else if (out) set({ stretch: 88, lean: 4, headX: 2, headRot: -0.7, handFX: 18, handFY: s + 70, handBX: -12, handBY: s + 66 });
+            break;
+          case 'throw':
+          case 'backThrow':
+            if (out) set({ lean: 12, headX: 12, handFX: reach, handFY: s, handBX: reach - 8, handBY: s - 12 });
+            break;
+        }
+        break;
+      }
       if (f.move === 'airLight') {
         set({ rot: 0.1, footFX: w * 0.4, footFY: 22, footBX: -w * 0.2, footBY: 14, handFX: out ? reach : 0, handFY: out ? height + 6 : s + 20 });
       } else if (m.crouching) {
@@ -306,11 +400,14 @@ export class DogRenderer {
   /** Where its teeth were when last drawn, relative to its feet. */
   mouth: Point = { x: 0, h: 0 };
 
+  /** Use the alternative colours, to tell apart two of the same dog. */
+  alt = false;
+
   constructor(private g: G) {}
 
   draw(f: FighterState, x: number, y: number, time: number, dt: number, flash: boolean, holdingBall: boolean, held: Held | null = null): void {
     const g = this.g;
-    const look = LOOKS[f.def] ?? LOOKS.cockapoo;
+    const look = lookFor(f.def, this.alt);
     const target = { ...poseFor(f, look, time), ...held?.pose };
     const pose = (this.pose ??= { ...target });
     // A limb reaches its target in a few frames, whatever the display's refresh rate.
@@ -321,8 +418,8 @@ export class DogRenderer {
     else if (Math.abs(pose.rot) > Math.PI) pose.rot = Math.atan2(Math.sin(pose.rot), Math.cos(pose.rot));
     this.mouth = rotatedPoint(
       look, pose.rot,
-      pose.lean + pose.headX + look.headR * 0.78 + 8,
-      look.headY + pose.headY - pose.sink - 14,
+      pose.lean + pose.headX + (look.muzzle ?? look.headR * 0.78 + 8),
+      look.headY + pose.headY + pose.stretch - pose.sink - (look.muzzle ? 6 : 14),
     );
 
     g.clear();
@@ -331,7 +428,10 @@ export class DogRenderer {
     const move = currentMove(f);
     const spinning =
       look.face === 'curly' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
-    if (spinning) drawCurlBall(g, look, time, flash);
+    if (isUnderground(f)) return; // The scene shows a moving mound instead.
+    const rolling = look.face === 'long' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
+    if (rolling) drawWheel(g, look, time, flash);
+    else if (spinning) drawCurlBall(g, look, time, flash);
     else drawDog(g, look, pose, f, flash, time, holdingBall);
   }
 }
@@ -403,6 +503,37 @@ export function drawChicken(g: G, x: number, y: number, facing: 1 | -1, frame: n
   g.restore();
 }
 
+/** Nose to tail in a ring, bowling along the ground. */
+function drawWheel(g: G, look: Look, time: number, flash: boolean): void {
+  const c = (v: number) => (flash ? 0xffffff : v);
+  const cy = -27;
+  const r = 17;
+  const a = time / 50;
+  const at = (angle: number, d: number): [number, number] => [Math.cos(angle) * d, cy + Math.sin(angle) * d];
+  // Paws poke out as it goes round
+  for (const off of [1.3, 2, 3.6, 4.3]) {
+    g.fillStyle(c(look.outline)).fillCircle(...at(a + off, r + 12), 8);
+    g.fillStyle(c(look.light)).fillCircle(...at(a + off, r + 12), 5);
+  }
+  g.lineStyle(24, c(look.outline)).strokeCircle(0, cy, r);
+  g.lineStyle(18, c(look.fur)).strokeCircle(0, cy, r);
+  g.lineStyle(5, c(look.light)).strokeCircle(0, cy, r - 6);
+  g.lineStyle(5, c(look.collar)).lineBetween(...at(a - 0.75, r - 9), ...at(a - 0.75, r + 9));
+  g.fillStyle(c(look.outline)).fillEllipse(...at(a - 0.2, r + 1), 25, 25);
+  g.fillStyle(c(look.fur)).fillEllipse(...at(a - 0.2, r + 1), 20, 20);
+  g.fillStyle(c(look.shade)).fillCircle(...at(a - 0.45, r + 5), 7);
+  g.fillStyle(c(0x1a1210)).fillCircle(...at(a + 0.45, r + 4), 5);
+  g.fillStyle(c(0x1a1210)).fillCircle(...at(a, r + 4), 3);
+}
+
+/** The bump a burrowing dog pushes along. */
+export function drawMound(g: G, x: number, y: number, time: number): void {
+  const wobble = Math.sin(time / 30) * 2;
+  g.fillStyle(0x4a2f1a).fillEllipse(x, y, 74, 24 + wobble);
+  g.fillStyle(0x7d5432).fillEllipse(x, y - 1, 66, 18 + wobble);
+  g.fillStyle(0x5da54c).fillEllipse(x - 4, y - 8 - wobble * 0.5, 34, 7);
+}
+
 function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
   const c = (v: number) => (flash ? 0xffffff : v);
   const r = 40;
@@ -451,10 +582,10 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   g.translateCanvas(0, mid);
 
   const hipY = -(look.hip - p.sink * 0.7);
-  const shY = -(look.shoulder - p.sink);
+  const shY = -(look.shoulder + p.stretch - p.sink);
   const shX = p.lean;
   const hx = shX + p.headX;
-  const hy = -(look.headY + p.headY - p.sink);
+  const hy = -(look.headY + p.headY + p.stretch - p.sink);
   const w = look.bodyW;
   const pawLift = look.paw * 0.8;
 
@@ -462,6 +593,9 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   const wag = Math.sin(time / (f.action === 'win' ? 45 : 130)) * 7;
   if (look.face === 'curly') {
     limbTail(g, -w * 0.4, hipY, -w * 0.4 - 22, hipY - 24 + wag, c(look.outline), c(look.fur));
+  } else if (look.face === 'long') {
+    for (const [col, grow] of [[look.outline, 3], [look.fur, 0]])
+      g.lineStyle(6 + grow * 2, c(col)).lineBetween(-w * 0.4, hipY, -w * 0.4 - 26, hipY - 14 + wag);
   } else {
     blob(-w * 0.5 - 4, hipY - 8 + wag * 0.3, 15, 13, look.fur);
   }
@@ -472,7 +606,14 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   // Body
   const top = shY - 8;
   const bottom = hipY + 10;
-  blob(shX * 0.5, (top + bottom) / 2, w, bottom - top + 8, look.fur);
+  if (look.face === 'long') {
+    // A proper sausage: straight sides, round ends.
+    const [bx, by, bh] = [shX * 0.5 - w / 2, top - 4, bottom - top + 8];
+    g.fillStyle(c(look.outline)).fillRoundedRect(bx - OUT, by - OUT, w + OUT * 2, bh + OUT * 2, w / 2);
+    g.fillStyle(c(look.fur)).fillRoundedRect(bx, by, w, bh, w / 2 - 2);
+  } else {
+    blob(shX * 0.5, (top + bottom) / 2, w, bottom - top + 8, look.fur);
+  }
   if (!flash) g.fillStyle(look.light).fillEllipse(shX * 0.5 + w * 0.2, (top + bottom) / 2 + 2, w * 0.5, (bottom - top) * 0.75);
   if (look.face === 'jowly' && !flash) g.fillStyle(look.shade).fillEllipse(-w * 0.26, hipY - 12, w * 0.36, 26);
 
@@ -482,10 +623,17 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   g.lineStyle(7, c(look.collar)).lineBetween(shX - w * 0.34, shY - 8, shX + w * 0.36, shY - 6);
   g.fillStyle(c(0xffd34d)).fillCircle(shX + w * 0.28, shY, 4);
 
-  if (look.face === 'curly') curlyHead(g, look, hx, hy, blob, f, flash, wag, holdingBall);
-  else jowlyHead(g, look, hx, hy, blob, f, flash);
+  if (p.wrap > 0.03) drawBlanket(g, -w / 2 - 9, w + 18, (look.shoulder + 4) * p.wrap, flash);
 
-  limb(shX + w * 0.16, shY + 4, shX + p.handFX, -p.handFY, -4, look.fur);
+  g.save();
+  g.translateCanvas(hx, hy);
+  g.rotateCanvas(p.headRot);
+  if (look.face === 'curly') curlyHead(g, look, 0, 0, blob, f, flash, wag, holdingBall);
+  else if (look.face === 'long') longHead(g, look, 0, 0, blob, f, flash, wag);
+  else jowlyHead(g, look, 0, 0, blob, f, flash);
+  g.restore();
+
+  if (p.wrap < 0.6) limb(shX + w * 0.16, shY + 4, shX + p.handFX, -p.handFY, -4, look.fur);
   g.restore();
 }
 
@@ -535,6 +683,30 @@ function curlyHead(g: G, look: Look, x: number, y: number, blob: Blob, f: Fighte
   }
   // Long floppy ear
   blob(x - 11, y + 10 + Math.abs(wag) * 0.2, 17, 36, look.shade);
+}
+
+function longHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterState, flash: boolean, wag: number): void {
+  const r = look.headR;
+  blob(x, y, r * 2.1, r * 1.9, look.fur);
+  // Long tapering snout, tan underneath
+  blob(x + 22, y + 5, 34, 15, look.light);
+  if (!flash) g.fillStyle(look.fur).fillEllipse(x + 17, y + 1, 32, 10);
+  blob(x + 38, y + 2, 9, 8, 0x1a1210);
+  if (!flash) {
+    g.fillStyle(look.light).fillCircle(x + 8, y - 11, 3);
+    eye(g, x + 8, y - 4, 4, f);
+    if (f.action === 'win') g.fillStyle(0xf0738a).fillEllipse(x + 24, y + 15, 8, 12);
+  }
+  blob(x - 9, y + 8 + Math.abs(wag) * 0.2, 17, 31, look.shade);
+}
+
+/** Wrapped round whoever is being drawn, from the feet up. */
+function drawBlanket(g: G, x: number, w: number, h: number, flash: boolean): void {
+  g.fillStyle(0x4a1420).fillRoundedRect(x - 3, -h - 3, w + 6, h + 4, 8);
+  g.fillStyle(flash ? 0xffffff : 0xd8434f).fillRoundedRect(x, -h, w, h - 2, 6);
+  if (flash) return;
+  for (let y = 12; y < h - 4; y += 16) g.lineStyle(3, 0xf7d9a8).lineBetween(x + 1, -y, x + w - 1, -y - 5);
+  for (let i = 1; i < 4; i++) g.lineStyle(2, 0x8f2231).lineBetween(x + (w * i) / 4, -3, x + (w * i) / 4, -h + 3);
 }
 
 function jowlyHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterState, flash: boolean): void {

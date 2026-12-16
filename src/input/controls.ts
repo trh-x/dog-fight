@@ -45,7 +45,7 @@ function readPad(index: number): Input {
   return bits;
 }
 
-export class Controls {
+class Controls {
   private held: [Input, Input] = [0, 0];
   /** Presses since the last read, so a tap shorter than a tick is never lost. */
   private tapped: [Input, Input] = [0, 0];
@@ -91,4 +91,11 @@ export class Controls {
     }
     return out;
   }
+}
+
+/** One shared set of listeners, pointed at whichever scene is showing. */
+let onCommand: (code: string) => void = () => {};
+export const controls = new Controls((code) => onCommand(code));
+export function setCommandHandler(handler: (code: string) => void): void {
+  onCommand = handler;
 }
