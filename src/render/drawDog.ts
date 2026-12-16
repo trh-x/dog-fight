@@ -1,6 +1,6 @@
 import type * as Phaser from 'phaser';
 import { currentMove } from '../sim/combat';
-import type { FighterState } from '../sim/types';
+import type { FighterState, MoveDef } from '../sim/types';
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -132,7 +132,10 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         if (f.move === 'crouchLight') set(out ? { lean: 10, handFX: reach, handFY: height } : { handFX: 0, handFY: s * 0.5 });
         else set(out ? { lean: -14, headX: -8, footFX: reach, footFY: 2, handBX: -w * 0.6, handBY: 14 } : { lean: 8, footFX: -4 });
       } else if (m.projectile) {
-        set(f.frame < m.startup
+        set(f.frame < pickupFrame(m)
+          // Down on all fours to grab the ball off the grass.
+          ? { rot: 1.3, sink: 0, lean: 4, headX: 4, headY: -6, handFX: 34, handFY: s + 4, handBX: 26, handBY: s - 8, footFX: 24, footBX: 10 }
+          : f.frame < m.startup
           // Wind the head back with the ball in its mouth, then whip it forward.
           ? { lean: -12, headX: -12, headY: 5, sink: 5, handFY: s - 12, handBX: -w * 0.5, handBY: s - 16 }
           : { lean: 14, headX: 16, headY: -6, handFX: w * 0.3, handFY: s - 26, handBX: -w * 0.7, handBY: s - 6, footFX: w * 0.65 });
@@ -193,6 +196,10 @@ export class DogRenderer {
     else drawDog(g, look, pose, f, flash, time, holdingBall);
   }
 }
+
+/** When a thrown ball goes from the floor to the dog's mouth. Until then it lies BALL_X ahead. */
+export const pickupFrame = (m: MoveDef) => Math.floor(m.startup * 0.45);
+export const BALL_X = 54;
 
 export function drawBall(g: G, x: number, y: number, spin: number): void {
   g.fillStyle(0x4b5a14).fillCircle(x, y, 12);

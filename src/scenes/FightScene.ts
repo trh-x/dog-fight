@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { Controls } from '../input/controls';
-import { DogRenderer, drawBall } from '../render/drawDog';
+import { BALL_X, DogRenderer, drawBall, pickupFrame } from '../render/drawDog';
 import { THROW_HOLD, activeHitbox, currentMove, hurtboxes, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
@@ -263,15 +263,22 @@ export class FightScene extends Phaser.Scene {
       const w = getDef(f.def).halfWidth * 2.3 * Math.max(0.5, 1 - (FLOOR - y) / 400);
       this.shadows.fillStyle(0x1f4a24, 0.35).fillEllipse(x, FLOOR + 2, w, 14);
       const flash = stunned && f.frame === 0 && hitstop > 0 && hitstop % 8 > 4;
-      // No ball in its mouth if one is already out: that's a fake throw.
       const move = currentMove(f);
-      const holdingBall =
-        move?.projectile !== undefined && f.frame < move.startup &&
-        !this.state.projectiles.some((p) => p.owner === i);
+      const holdingBall = this.hasBall(i) && f.frame >= pickupFrame(move!);
       this.dogs[i].draw(f, x, y, time, dt, flash, holdingBall);
       // Whoever is attacking is drawn in front.
       this.dogLayers[i].setDepth(f.action === 'attack' || f.action === 'throw' ? 2 : 1);
     });
+  }
+
+  /** Winding up a real throw. If a ball is already out it's a fake, with no ball to show. */
+  private hasBall(i: number): boolean {
+    const f = this.state.fighters[i];
+    const move = currentMove(f);
+    return (
+      f.action === 'attack' && move?.projectile !== undefined && f.frame < move.startup &&
+      !this.state.projectiles.some((p) => p.owner === i)
+    );
   }
 
   private drawEffects(dt: number): void {
@@ -287,9 +294,10 @@ export class FightScene extends Phaser.Scene {
     this.particles = this.particles.filter((p) => p.life > 0);
 
     for (const ball of this.state.projectiles) drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
-    this.state.fighters.forEach((f) => {
+    this.state.fighters.forEach((f, i) => {
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
+      if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
         // Sound waves from the bark.
         const t = f.frame - move.startup;
