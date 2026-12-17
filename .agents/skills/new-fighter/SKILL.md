@@ -13,17 +13,11 @@ Read `src/fighters/dachshund.ts` first, then `src/sim/types.ts`, where every mov
 
 If the user left the choice to you, pick and get going; they like to see it and react. Settle these before writing code:
 
-- **A way of fighting nobody else has.** The neutral special defines the fighter, so it must differ in what it *does*, not just how it looks. The Dachshund's first special, a rolling charge, was rejected for being too close to the Cockapoo's whirl; a counter replaced it.
+- **A way of fighting nobody else has.** The neutral special defines the fighter, so it must differ in what it *does*, not just how it looks.
 - **Moves that come from the breed.** Start from what that dog is known for doing (herding, digging, sprinting, guarding) and turn it into an attack.
 - **A silhouette** you can recognise at a glance next to the others.
 
-Things the user has already reacted to, worth getting right first time:
-
-- **Dogs fight like dogs.** Throws use mouths, back legs and body weight, not arms. Arm grabs are being saved for humans.
-- **Names are promises.** A "Squeaky Toy Slam" with no toy in it felt wrong. Show what the name says.
-- **Props are dog toys or dog things**, and need a believable source. A ball that simply appeared in the mouth looked regurgitated; picking it up off the grass fixed it.
-- **Animation must not cost the player.** Don't lengthen startup or recovery to fit in a flourish. Throw `hold` is the exception: neither dog can be hit during it, so it can be as long as the joke needs (30 to 38 ticks so far).
-- **Keep fast motion where the fight is.** Something streaking past behind the character was distracting and got removed.
+Check the idea against "Design taste" in `AGENTS.md` at the project root. Those points come from things the user has already rejected, so they're worth getting right first time. Throw `hold` times have been 30 to 38 ticks so far.
 
 ## 2. Write the data
 
@@ -67,7 +61,7 @@ For a human, write a separate renderer rather than bending this one. It needs th
 
 ```
 npx tsc --noEmit && npm test
-node .claude/skills/new-fighter/scripts/balance.mjs <id>
+node .agents/skills/new-fighter/scripts/balance.mjs <id>
 ```
 
 The balance script plays 600 CPU matches against each other fighter, which takes 15 seconds or so per pairing and is accurate to about 4 points either way. Don't judge from fewer: an exact copy of the Dachshund once "beat" him 27 to 13 by luck. Aim for 40 to 60% in the new fighter's pairings. It also shows where the damage comes from: one move much above a third means the fighter is leaning on it. Adjust health and damage before touching timing, as timing is what makes a fighter feel right. Rerun after each change, because small changes move results a lot.
@@ -79,7 +73,7 @@ Add tests for anything unique to this fighter. Existing tests already run every 
 ## 5. Look at it
 
 ```
-node .claude/skills/new-fighter/scripts/capture.mjs <id>
+node .agents/skills/new-fighter/scripts/capture.mjs <id>
 ```
 
 This plays every move through the real game and prints paths to contact sheets. View all of them, including `select.png`. `--only special,throw` redoes a few moves, `--boxes` overlays hitboxes, and `--foe <id>` changes the opponent. It builds its own copy, so leave any dev server the user has running alone.
