@@ -76,8 +76,8 @@ export const cat: FighterDef = {
       name: 'Hissy Fit',
       startup: 6, active: 9, recovery: 24,
       damage: 8, hitstun: 24, blockstun: 14, knockback: 620, hitstop: 9,
-      // All round her, so it also catches someone jumping over.
-      hitbox: { x: -62, y: 60, w: 124, h: 115 },
+      // All round her, so it also catches someone jumping over, and low enough to include her teeth.
+      hitbox: { x: -62, y: 38, w: 130, h: 137 },
       invuln: 4, knockdown: true,
     },
     throw: {
