@@ -23,8 +23,8 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     crouchHeavy: Btn.Down | Btn.Heavy,
     airLight: Btn.Light,
     airHeavy: Btn.Heavy,
-    throw: Btn.Light | Btn.Heavy,
-    backThrow: back | Btn.Light | Btn.Heavy,
+    throw: Btn.Throw,
+    backThrow: back | Btn.Throw,
     special: Btn.Special,
     backSpecial: back | Btn.Special,
     downSpecial: Btn.Down | Btn.Special,
@@ -42,7 +42,8 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     return 0;
   }
 
-  // React once to each incoming attack, after a human-ish delay.
+  // React to an incoming attack, after a human-ish delay. A string of attacks with no gap only gets
+  // one reaction, which keeps the CPU beatable: it's hard enough already.
   const incoming = s.projectiles.some((p) => p.owner !== i && Math.abs(p.x - me.x) < 130 * U);
   if (foe.action !== 'attack' && !incoming) c.reacted = false;
   else if (!c.reacted && (incoming || (foe.frame >= 5 && gap < 110))) {

@@ -12,6 +12,8 @@ export const Btn = {
   Light: 16,
   Heavy: 32,
   Special: 64,
+  /** One-key throw. Light + heavy together does the same. */
+  Throw: 128,
 } as const;
 
 /**

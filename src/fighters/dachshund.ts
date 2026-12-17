@@ -5,7 +5,7 @@ export const dachshund: FighterDef = {
   id: 'dachshund',
   name: 'DACHSHUND',
   blurb: 'Low, long and sneaky',
-  health: 95,
+  health: 90,
   walkForward: 370,
   walkBack: 300,
   dashSpeed: 900,
@@ -60,16 +60,16 @@ export const dachshund: FighterDef = {
     backSpecial: {
       name: 'Burrow',
       startup: 44, active: 7, recovery: 40,
-      damage: 12, hitstun: 24, blockstun: 14, knockback: 450, hitstop: 10,
+      damage: 10, hitstun: 24, blockstun: 14, knockback: 450, hitstop: 10,
       hitbox: { x: -36, y: 0, w: 76, h: 105 },
       burrow: { speed: 1150 }, rise: 950, landing: 16, knockdown: true,
     },
     downSpecial: {
       name: 'Full Stretch',
       startup: 7, active: 7, recovery: 25,
-      damage: 10, hitstun: 24, blockstun: 14, knockback: 500, hitstop: 9,
+      damage: 7, hitstun: 24, blockstun: 14, knockback: 500, hitstop: 9,
       hitbox: { x: -15, y: 70, w: 62, h: 125 },
-      invuln: 5, knockdown: true,
+      advance: 500, invuln: 5, knockdown: true,
     },
     throw: {
       name: 'Blanket Burrito',

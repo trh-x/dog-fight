@@ -282,6 +282,19 @@ describe('throws', () => {
     }
   });
 
+  it('lets the one-key throw break throws while another attack is held', () => {
+    for (const held of [Btn.Light, Btn.Heavy]) {
+      let s = fight('cockapoo', 'cockapoo', 66);
+      s.fighters[0].prevInput = held;
+      const seen: string[] = [];
+      for (let t = 0; t < 50; t++) {
+        s = step(s, [held | (t === 10 ? Btn.Throw : 0), t === 0 ? Btn.Throw : 0]);
+        seen.push(...types(s.events));
+      }
+      expect(seen).toEqual(['grab', 'tech']);
+    }
+  });
+
   it('cannot break the Squeaky Toy Slam', () => {
     let s = fight('bulldog', 'cockapoo', 75);
     const seen: string[] = [];
@@ -316,6 +329,15 @@ describe('movement', () => {
     const start = fight('cockapoo', 'bulldog', 400);
     const { s } = run(start, 5, (t) => (t === 0 || t === 3 ? Btn.Right : 0));
     expect(s.fighters[0].action).toBe('dash');
+  });
+
+  it('keeps the full protection of getting up when backdashing', () => {
+    let s = fight('cockapoo', 'cockapoo', 300);
+    s.fighters[0].action = 'knockdown';
+    s.fighters[0].frame = 0;
+    for (let t = 0; s.fighters[0].action === 'knockdown'; t++) s = step(s, [t === 26 || t === 29 ? Btn.Left : 0, 0]);
+    expect(s.fighters[0].action).toBe('backdash');
+    expect(s.fighters[0].invuln).toBe(12);
   });
 
   it('turns to face the opponent after jumping over them', () => {
@@ -475,6 +497,41 @@ describe('CPU', () => {
   }, 60000);
 });
 
+describe('combos', () => {
+  const INPUTS: Partial<Record<MoveId, number>> = {
+    light: Btn.Light,
+    heavy: Btn.Heavy,
+    special: Btn.Special,
+    crouchLight: Btn.Down | Btn.Light,
+    crouchHeavy: Btn.Down | Btn.Heavy,
+    downSpecial: Btn.Down | Btn.Special,
+  };
+  const cancels = IDS.flatMap((id) =>
+    Object.entries(FIGHTERS[id].moves).flatMap(([from, m]) =>
+      (m.cancels ?? []).map((to) => [id, from as MoveId, to] as const),
+    ),
+  );
+
+  it.each(cancels)('%s: %s into %s connects in open ground, even if they try to block', (id, from, to) => {
+    for (const foe of IDS) {
+      for (const extra of [2, 12]) {
+        const gap = FIGHTERS[id].halfWidth + FIGHTERS[foe].halfWidth + extra;
+        for (const guard of [Btn.Right, Btn.Right | Btn.Down]) {
+          let s = step(fight(id, foe, gap), [INPUTS[from]!, 0]);
+          const seen: string[] = [];
+          for (let t = 0; t < 70; t++) {
+            const f = s.fighters[0];
+            const next = f.move === from && f.hasHit && s.hitstop === 0 ? INPUTS[to]! : 0;
+            s = step(s, [next, seen.length ? guard : 0]);
+            seen.push(...s.events.map((e) => e.type));
+          }
+          expect(seen, `against ${foe}, ${extra} apart`).toEqual(['hit', 'hit']);
+        }
+      }
+    }
+  });
+});
+
 describe('fighter data', () => {
   it.each(Object.entries(FIGHTERS))('%s is valid', (id, def) => {
     expect(def.id).toBe(id);
@@ -485,7 +542,7 @@ describe('fighter data', () => {
         expect(n, moveId).toBeGreaterThan(0);
       expect(m.hitbox.w * m.hitbox.h).toBeGreaterThan(0);
       for (const c of m.cancels ?? [])
-        expect(def.moves[c].startup, `${moveId} > ${c} should combo`).toBeLessThan(m.hitstun);
+        expect(def.moves[c].startup, `${moveId} > ${c} should combo`).toBeLessThan(m.hitstun - 1);
     }
   });
 });

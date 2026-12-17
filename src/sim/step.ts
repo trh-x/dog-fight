@@ -116,6 +116,7 @@ function readInput(f: FighterState, input: Input, frozen: boolean): void {
     f.chordTtl = together ? 0 : CHORD_TICKS;
     if (together) button = 'throw';
   }
+  if (pressed & Btn.Throw) button = 'throw';
   if (button) {
     f.buffered = button;
     f.bufferedInput = input;
@@ -171,7 +172,7 @@ function chooseAction(f: FighterState, foe: FighterState): void {
     f.dashTtl = 0;
     const forward = f.dashDir === f.facing;
     setAction(f, forward ? 'dash' : 'backdash');
-    if (!forward) f.invuln = 6;
+    if (!forward) f.invuln = Math.max(f.invuln, 6); // Keeps any longer protection from getting up.
     return;
   }
   if (input & Btn.Up) {

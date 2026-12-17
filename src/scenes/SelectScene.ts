@@ -108,7 +108,7 @@ export class SelectScene extends Phaser.Scene {
       if ((this.vsCpu && player === 1) || this.locked[slot]) continue;
       const move = (pressed & Btn.Right ? 1 : 0) - (pressed & Btn.Left ? 1 : 0);
       this.cursor[slot] = (this.cursor[slot] + move + IDS.length) % IDS.length;
-      if (pressed & (Btn.Light | Btn.Heavy | Btn.Special)) this.choose(slot);
+      if (pressed & (Btn.Light | Btn.Heavy | Btn.Special | Btn.Throw)) this.choose(slot);
     }
     this.previous = now;
   }

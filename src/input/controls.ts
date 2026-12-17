@@ -8,7 +8,7 @@ const KEYS: Record<string, [player: 0 | 1, button: number]> = {
   KeyF: [0, Btn.Light],
   KeyG: [0, Btn.Heavy],
   KeyH: [0, Btn.Special],
-  KeyT: [0, Btn.Light | Btn.Heavy], // One-key throw
+  KeyT: [0, Btn.Throw],
   ArrowLeft: [1, Btn.Left],
   ArrowRight: [1, Btn.Right],
   ArrowUp: [1, Btn.Up],
@@ -16,7 +16,7 @@ const KEYS: Record<string, [player: 0 | 1, button: number]> = {
   KeyJ: [1, Btn.Light],
   KeyK: [1, Btn.Heavy],
   KeyL: [1, Btn.Special],
-  KeyI: [1, Btn.Light | Btn.Heavy],
+  KeyI: [1, Btn.Throw],
 };
 
 /** Standard gamepad layout: A jumps, X/Y/B attack, RB throws. */
@@ -25,7 +25,7 @@ const PAD: Record<number, number> = {
   1: Btn.Special,
   2: Btn.Light,
   3: Btn.Heavy,
-  5: Btn.Light | Btn.Heavy,
+  5: Btn.Throw,
   12: Btn.Up,
   13: Btn.Down,
   14: Btn.Left,

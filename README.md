@@ -44,7 +44,7 @@ Hold away to block. Lows must be blocked crouching and overheads standing; anyth
 
 Throws only work up close and beat blocking. To break one, press throw as you are grabbed. `T` (P1) and `I` (P2) are one-key throws. You can't throw someone who is jumping or stunned, and any strike beats a throw.
 
-Combos: light > heavy > special (Cockapoo), down + light > down + heavy (both).
+Combos: light > heavy > special (Cockapoo), light > heavy > down + special (Cockapoo and Dachshund), down + light > down + heavy (all three).
 
 ## How it fits together
 

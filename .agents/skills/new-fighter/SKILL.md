@@ -37,7 +37,7 @@ All eleven moves are required. Keep the shared grammar, since players carry it f
 
 Two rules about numbers:
 
-- A cancel only combos if the next move's `startup` is less than this move's `hitstun`. The tests check this.
+- A cancel only combos if the next move's `startup` is at least 2 ticks less than this move's `hitstun`, and if it still reaches after the knockback. Give it some `advance` if it doesn't. The tests play out every cancel against every fighter, up close.
 - A light must not link into itself. Keep its `hitstun` below `active + recovery + startup`. The tests mash lights in the corner to check.
 
 Names over about 16 characters collide with the notes in the move list.
