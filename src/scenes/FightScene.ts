@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
-import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, pickupFrame, throwStyle } from '../render/drawDog';
 import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
@@ -262,6 +262,7 @@ export class FightScene extends Phaser.Scene {
       // reaches its first beat it's too old to be a wrong guess.
       if (this.state.hitstop === 0) {
         this.sprayDirt();
+        this.shedFur();
         this.throwEffects();
       }
     }
@@ -412,6 +413,15 @@ export class FightScene extends Phaser.Scene {
     });
   }
 
+  /** Puffing up that fast leaves some of it behind. */
+  private shedFur(): void {
+    for (const f of this.state.fighters)
+      if (isPuffedUp(f) && f.frame === currentMove(f)!.startup) {
+        this.burst(f.x / U, FLOOR - 95, 18, [0xf6f2ec, 0xffffff]);
+        this.shake(140, 4);
+      }
+  }
+
   /** Digging kicks soil out behind the dog. */
   private sprayDirt(): void {
     for (const f of this.state.fighters) {
@@ -547,6 +557,7 @@ export class FightScene extends Phaser.Scene {
           g.beginPath().arc(f.x / U + f.facing * 22, FLOOR - 100, r, angle - 0.65, angle + 0.65).strokePath();
         }
       }
+      if (isPuffedUp(f) && f.frame >= move.startup) this.drawHiss(g, f, move);
       if (move.drive && f.frame >= move.startup - 4 && f.frame < move.startup + move.active + 4) this.drawGaze(g, f, move);
       if (move.armour && !f.armourUsed && f.frame < move.startup + move.active) {
         g.lineStyle(4, 0xff5a3d, 0.5 + 0.4 * Math.sin(f.frame * 0.8));
@@ -566,6 +577,27 @@ export class FightScene extends Phaser.Scene {
       if (hit) box(hit, 0xff2d2d);
     }
     for (const p of this.state.projectiles) box(projectileBox(this.state, p), 0xff2d2d);
+  }
+
+  /** Jagged waves going both ways, because the hiss does too. */
+  private drawHiss(g: Phaser.GameObjects.Graphics, f: FighterState, move: MoveDef): void {
+    const t = f.frame - move.startup;
+    const fade = Math.max(0, 1 - t / (move.active + 6));
+    const x = f.x / U;
+    for (const side of [1, -1]) {
+      for (let wave = 0; wave < 2; wave++) {
+        const r = 70 + wave * 12 + t * 1.2;
+        const points = Array.from({ length: 9 }, (_, i) => {
+          const a = -0.95 + (i / 8) * 1.25;
+          const jag = r + (i % 2 ? 5 : -3);
+          return new Phaser.Math.Vector2(x + side * Math.cos(a) * jag, FLOOR - 92 + Math.sin(a) * jag);
+        });
+        g.lineStyle(6.5 - wave, 0x2a2e37, fade * 0.8).strokePoints(points);
+        g.lineStyle(3.5 - wave * 0.8, wave % 2 ? 0xffffff : 0xc6e645, fade).strokePoints(points);
+      }
+    }
+    // Said again every frame, so that it stops by itself if this turns out not to have happened.
+    this.say('HISSSSS!', x + Math.sin(t * 2.4) * 3, FLOOR - 205, 60);
   }
 
   /** A hard stare, as long as it reaches. */

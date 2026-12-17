@@ -600,6 +600,7 @@ export class DogRenderer {
       look.face === 'curly' && f.move === 'special' && move !== null && f.frame >= 6 && f.frame < move.startup + move.active + 2;
     if (isUnderground(f)) return; // The scene shows a moving mound instead.
     if (spinning) drawCurlBall(g, look, time, flash);
+    else if (isPuffedUp(f)) drawPuffedCat(g, look, f, time, flash);
     else drawDog(g, look, pose, f, flash, time, holdingBall);
   }
 }
@@ -721,6 +722,89 @@ function drawCurlBall(g: G, look: Look, time: number, flash: boolean): void {
   g.lineStyle(5, c(look.light));
   for (const off of [0, Math.PI]) g.beginPath().arc(0, cy, 24, a0 + off, a0 + off + 2).strokePath();
   g.lineStyle(4, c(look.collar)).beginPath().arc(0, cy, 11, a0, a0 + 4).strokePath();
+}
+
+/** The full Halloween cat, for as long as the hiss can hit and a moment either side. */
+export function isPuffedUp(f: FighterState): boolean {
+  const m = currentMove(f);
+  return f.def === 'cat' && f.action === 'attack' && f.move === 'downSpecial' && !!m && f.frame >= m.startup - 1 && f.frame < m.startup + m.active + 7;
+}
+
+/** Side on, back arched, on tiptoe, with every hair on end. Fills the hitbox, which reaches both ways. */
+function drawPuffedCat(g: G, look: Look, f: FighterState, time: number, flash: boolean): void {
+  const c = (v: number) => (flash ? 0xffffff : v);
+  const m = currentMove(f)!;
+  const age = f.frame - (m.startup - 1);
+  // Bursts out bigger than life, settles, then deflates.
+  const left = m.startup + m.active + 7 - f.frame;
+  const size = age < 1 ? 0.8 : age < 3 ? 1.15 : left < 4 ? 0.82 + left * 0.05 : 1.02;
+  g.save();
+  g.translateCanvas(Math.sin(time / 9) * 1.8, 0); // Shaking with rage.
+  g.scaleCanvas(size, size);
+
+  // Hip, over the top, to the shoulders.
+  const spine = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12;
+    return { x: -30 + t * 56, y: -62 - Math.sin(t * Math.PI) * 42, r: 20 + Math.sin(t * Math.PI) * 9 };
+  });
+  const tail = Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8;
+    return { x: -38 - Math.sin(t * Math.PI * 0.8) * 9 + t * 8, y: -72 - t * 76, r: 7 + Math.sin(t * Math.PI) * 6 };
+  });
+  /** Tufts standing straight out from a line of circles, on one side or both. */
+  const bristle = (line: typeof spine, sides: number[], length: number, grow: number, colour: number) => {
+    g.fillStyle(c(colour));
+    line.forEach((p, i) => {
+      const a = line[Math.max(0, i - 1)];
+      const b = line[Math.min(line.length - 1, i + 1)];
+      const along = Math.atan2(b.y - a.y, b.x - a.x);
+      for (const side of sides) {
+        const out = along - (Math.PI / 2) * side;
+        const tip = p.r + length + (i % 2 ? 5 : 0) + Math.sin(time / 22 + i * 2.3) * 2 + grow * 1.8;
+        const half = 6 + grow;
+        g.fillTriangle(
+          p.x + Math.cos(out) * tip, p.y + Math.sin(out) * tip,
+          p.x + Math.cos(out) * (p.r - 4) + Math.cos(along) * half, p.y + Math.sin(out) * (p.r - 4) + Math.sin(along) * half,
+          p.x + Math.cos(out) * (p.r - 4) - Math.cos(along) * half, p.y + Math.sin(out) * (p.r - 4) - Math.sin(along) * half,
+        );
+      }
+    });
+  };
+  const leg = (x: number, footX: number, colour: number) => {
+    for (const [col, grow] of [[look.outline, 3], [colour, 0]]) {
+      g.lineStyle(11 + grow * 2, c(col)).lineBetween(x, -62, footX, -8);
+      g.fillStyle(c(col)).fillCircle(footX + 2, -7, 7 + grow);
+    }
+    if (!flash) g.fillStyle(look.light).fillCircle(footX + 4, -6, 4);
+  };
+
+  leg(-17, -15, look.shade);
+  leg(13, 11, look.shade);
+  for (const [col, grow] of [[look.outline, 3], [look.fur, 0]]) {
+    bristle(tail, [1, -1], 7, grow, col);
+    for (const p of tail) g.fillStyle(c(col)).fillCircle(p.x, p.y, p.r + grow);
+    bristle(spine, [1], 13, grow, col);
+    for (const p of spine) g.fillStyle(c(col)).fillCircle(p.x, p.y, p.r + grow);
+  }
+  if (!flash) {
+    g.lineStyle(5, look.shade);
+    for (const i of [2, 4, 6, 8, 10]) {
+      const { x, y, r } = spine[i];
+      const lean = (i - 6) * 0.9;
+      g.lineBetween(x + lean, y - r + 2, x - lean * 0.4, y - 2);
+    }
+    for (const i of [2, 4, 6]) g.lineBetween(tail[i].x - tail[i].r + 2, tail[i].y, tail[i].x + tail[i].r - 2, tail[i].y + 2);
+  }
+  leg(-31, -35, look.fur);
+  leg(27, 29, look.fur);
+
+  g.translateCanvas(40, -80);
+  g.scaleCanvas(1.12, 1.12);
+  catHead(g, look, 0, 0, (x, y, w, h, colour) => {
+    g.fillStyle(c(look.outline)).fillEllipse(x, y, w + 6, h + 6);
+    g.fillStyle(c(colour)).fillEllipse(x, y, w, h);
+  }, f, flash);
+  g.restore();
 }
 
 function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, time: number, holdingBall: boolean): void {
@@ -975,8 +1059,11 @@ function catHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterS
     g.fillStyle(0xe9738c).fillTriangle(x + 15, y + 2, x + 24, y + 2, x + 19.5, y + 7);
     g.lineStyle(1.5, 0xffffff).lineBetween(x + 8, y + 8, x - 10, y + 5).lineBetween(x + 8, y + 11, x - 9, y + 13).lineBetween(x + 27, y + 8, x + 41, y + 4).lineBetween(x + 27, y + 11, x + 40, y + 13);
     if (cross) {
-      g.fillStyle(0x5a1a24).fillEllipse(x + 19, y + 17, 14, 12);
-      g.fillStyle(0xffffff).fillTriangle(x + 14, y + 12, x + 18, y + 12, x + 16, y + 18).fillTriangle(x + 20, y + 12, x + 24, y + 12, x + 22, y + 18);
+      // All teeth.
+      g.fillStyle(look.outline).fillEllipse(x + 19, y + 18, 25, 23);
+      g.fillStyle(0x7a1f2e).fillEllipse(x + 19, y + 18, 20, 18);
+      g.fillStyle(0xf0738a).fillEllipse(x + 19, y + 23, 11, 7);
+      g.fillStyle(0xffffff).fillTriangle(x + 11, y + 10, x + 17, y + 10, x + 14, y + 20).fillTriangle(x + 21, y + 10, x + 27, y + 10, x + 24, y + 20);
     }
     const shut = (f.action === 'ko' || f.action === 'knockdown') && !landsOnFeet(f);
     if (shut || f.action === 'hitstun' || f.action === 'win') {
