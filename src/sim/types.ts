@@ -191,7 +191,11 @@ export interface FighterState {
   dashTtl: number;
 }
 
+export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export interface CpuState {
+  level: Difficulty;
   rng: number;
   hold: 'none' | 'forward' | 'back' | 'crouchBack' | 'crouch' | 'jump';
   timer: number;

@@ -6,7 +6,7 @@ import { drawPark } from '../render/park';
 import { placeVictim, throwerOffset, type Placement } from '../render/throws';
 import { DIG_TICKS, activeHitbox, currentMove, hurtboxes, isUnderground, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
-import { TICKS_PER_SECOND, U, type GameEvent, type GameState, type MoveId } from '../sim/types';
+import { TICKS_PER_SECOND, U, type Difficulty, type GameEvent, type GameState, type MoveId } from '../sim/types';
 import type { MatchChoice } from './SelectScene';
 
 export const VIEW_W = 960;
@@ -44,6 +44,7 @@ export class FightScene extends Phaser.Scene {
   /** The simulation state being shown. Everything else here is presentation only. */
   state!: GameState;
   private vsCpu = true;
+  private difficulty: Difficulty = 'normal';
   /** Who P1 and P2 (or the CPU) are playing as. */
   private picks: [string, string] = ['cockapoo', 'bulldog'];
   private showBoxes = false;
@@ -74,7 +75,8 @@ export class FightScene extends Phaser.Scene {
   }
 
   /** Who is fighting, from the select screen. */
-  init({ picks, vsCpu }: Partial<MatchChoice>): void {
+  init({ picks, vsCpu, difficulty }: Partial<MatchChoice>): void {
+    if (difficulty) this.difficulty = difficulty;
     if (picks) this.picks = picks;
     if (vsCpu !== undefined) this.vsCpu = vsCpu;
   }
@@ -128,7 +130,7 @@ export class FightScene extends Phaser.Scene {
       this.vsCpu = code === 'Digit1';
       this.newMatch();
     } else if (code === 'KeyC') {
-      this.scene.start('select', { picks: this.picks, vsCpu: this.vsCpu });
+      this.scene.start('select', { picks: this.picks, vsCpu: this.vsCpu, difficulty: this.difficulty });
     } else if (code === 'KeyR') {
       this.newMatch();
     } else if (code === 'Backquote' || code === 'IntlBackslash') {
@@ -184,7 +186,7 @@ export class FightScene extends Phaser.Scene {
     this.dogs[1].alt = this.picks[0] === this.picks[1];
     this.state = createMatch({
       fighters: this.picks,
-      cpu: [false, this.vsCpu],
+      cpu: [false, this.vsCpu && this.difficulty],
       seed: Date.now() >>> 0,
     });
     this.accumulator = 0;
@@ -193,7 +195,7 @@ export class FightScene extends Phaser.Scene {
     this.popupMs = 0;
     this.trail = [1, 1];
     this.names.forEach((t, i) => {
-      t.setText(`${getDef(this.state.fighters[i].def).name}  ${this.playerLabel(i)}`);
+      t.setText(`${getDef(this.state.fighters[i].def).name}  ${this.playerLabel(i)}${i === 1 && this.vsCpu ? ` (${this.difficulty.toUpperCase()})` : ''}`);
     });
   }
 

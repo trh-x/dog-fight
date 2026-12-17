@@ -21,7 +21,7 @@ Run `npm run build`, then upload the contents of `dist/` to any folder on a stat
 | P2 | Arrows | J / K / L |
 
 Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
-`M` move list (pauses), On the select screen, move left and right and press an attack button to choose.
+`M` move list (pauses), On the select screen, move left and right and press an attack button to choose. Against the CPU, up and down set the difficulty: easy, normal or hard.
 `C` choose dogs, `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves

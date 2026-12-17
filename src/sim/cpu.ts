@@ -1,5 +1,27 @@
 import { getDef } from '../fighters';
-import { Btn, U, type CpuState, type GameState, type Input, type MoveId } from './types';
+import { Btn, U, type CpuState, type Difficulty, type GameState, type Input, type MoveId } from './types';
+
+interface Skill {
+  /** Ticks of an attack it sees before reacting. */
+  delay: number;
+  /** Chances out of 100: blocking what it reacts to, and doing so at the right height. */
+  block: number;
+  blockRight: number;
+  breakThrow: number;
+  /** Chance per tick of following up a hit. */
+  followUp: number;
+  /** Ticks between decisions: at least `pause`, plus up to 100 / `spread`. */
+  pause: number;
+  spread: number;
+  /** Reacts to every attack in a string, not just the first. */
+  readsStrings: boolean;
+}
+
+const SKILLS: Record<Difficulty, Skill> = {
+  easy: { delay: 7, block: 40, blockRight: 26, breakThrow: 15, followUp: 7, pause: 12, spread: 5, readsStrings: false },
+  normal: { delay: 5, block: 55, blockRight: 42, breakThrow: 35, followUp: 12, pause: 8, spread: 6, readsStrings: false },
+  hard: { delay: 4, block: 72, blockRight: 64, breakThrow: 60, followUp: 30, pause: 5, spread: 9, readsStrings: true },
+};
 
 /** Advances the CPU's own seeded generator and returns 0-99. */
 function roll(c: CpuState): number {
@@ -11,6 +33,7 @@ function roll(c: CpuState): number {
 export function cpuInput(s: GameState, i: 0 | 1): Input {
   const c = s.cpu[i];
   if (!c || s.phase !== 'fight') return 0;
+  const skill = SKILLS[c.level];
   const me = s.fighters[i];
   const foe = s.fighters[i === 0 ? 1 : 0];
   const def = getDef(me.def);
@@ -33,31 +56,32 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     Math.abs(foe.x - me.x) / U - def.halfWidth - getDef(foe.def).halfWidth;
 
   // Sometimes escapes a throw. Asked once per throw, after a moment to react.
-  if (me.action === 'grabbed') return me.frame === 6 && roll(c) < 35 ? commands.throw : 0;
+  if (me.action === 'grabbed') return me.frame === 6 && roll(c) < skill.breakThrow ? commands.throw : 0;
 
   // Follow up a move that connected.
   if (me.action === 'attack' && me.hasHit) {
     const next = me.move && def.moves[me.move].cancels?.[0];
-    if (next && roll(c) < 12) return commands[next];
+    if (next && roll(c) < skill.followUp) return commands[next];
     return 0;
   }
 
-  // React to an incoming attack, after a human-ish delay. A string of attacks with no gap only gets
-  // one reaction, which keeps the CPU beatable: it's hard enough already.
+  // React to an incoming attack, after a human-ish delay. Below hard, a string of attacks with no
+  // gap only gets one reaction, which is what makes pressing an advantage work.
   const incoming = s.projectiles.some((p) => p.owner !== i && Math.abs(p.x - me.x) < 130 * U);
-  if (foe.action !== 'attack' && !incoming) c.reacted = false;
-  else if (!c.reacted && (incoming || (foe.frame >= 5 && gap < 110))) {
+  const newAttack = skill.readsStrings && foe.action === 'attack' && foe.frame === 0;
+  if ((foe.action !== 'attack' || newAttack) && !incoming) c.reacted = false;
+  else if (!c.reacted && (incoming || (foe.frame >= skill.delay && gap < 110))) {
     c.reacted = true;
     const r = roll(c);
-    if (r < 55) {
+    if (r < skill.block) {
       // Usually guesses the right height.
       const low = foe.action === 'attack' && getDef(foe.def).moves[foe.move!].height === 'low';
-      c.hold = low === r < 42 ? 'crouchBack' : 'back';
+      c.hold = low === r < skill.blockRight ? 'crouchBack' : 'back';
       c.timer = 22;
-    } else if (r < 65) {
+    } else if (r < skill.block + 10) {
       c.hold = 'jump';
       c.timer = 3;
-    } else if (r < 80 && def.moves.special.counter && !incoming) {
+    } else if (r < skill.block + 25 && def.moves.special.counter && !incoming) {
       return commands.special;
     }
   }
@@ -66,7 +90,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
   if (c.timer > 0) {
     c.timer--;
   } else {
-    c.timer = 8 + Math.floor(roll(c) / 6);
+    c.timer = skill.pause + Math.floor(roll(c) / skill.spread);
     const r = roll(c);
     const special = def.moves.special;
     if (me.y > 0) {

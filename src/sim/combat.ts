@@ -180,6 +180,11 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   const countering =
     own?.counter && d.action === 'attack' && !d.hasHit &&
     d.frame >= own.startup && d.frame < own.startup + own.active;
+  if (own?.counter && d.hasHit && d.invuln > 0) {
+    // Already turned a strike back this very tick, so nothing else gets through either.
+    s.events.push({ type: 'block', x: c.x, y: c.y, target: di, strength: move.hitstop });
+    return;
+  }
   if (countering && c.projectile) {
     // Thrown things just bounce off.
     s.events.push({ type: 'block', x: c.x, y: c.y, target: di, strength: move.hitstop });

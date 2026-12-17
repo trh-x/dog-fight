@@ -4,11 +4,12 @@ import { controls, setCommandHandler } from '../input/controls';
 import { DogRenderer } from '../render/drawDog';
 import { drawPark } from '../render/park';
 import { createMatch } from '../sim/step';
-import { Btn, type FighterState, type Input } from '../sim/types';
+import { Btn, DIFFICULTIES, type Difficulty, type FighterState, type Input } from '../sim/types';
 
 export interface MatchChoice {
   picks: [string, string];
   vsCpu: boolean;
+  difficulty: Difficulty;
 }
 
 const VIEW_W = 960;
@@ -27,6 +28,7 @@ const FONT = 'Impact, "Arial Black", sans-serif';
 /** Pick a dog each, or both of them when playing the CPU. */
 export class SelectScene extends Phaser.Scene {
   private vsCpu = true;
+  private difficulty: Difficulty = 'normal';
   private cursor: [number, number] = [0, 1];
   private locked: [boolean, boolean] = [false, false];
   private previous: [Input, Input] = [0, 0];
@@ -35,13 +37,15 @@ export class SelectScene extends Phaser.Scene {
   private frames!: Phaser.GameObjects.Graphics;
   private tags!: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
   private title!: Phaser.GameObjects.Text;
+  private level!: Phaser.GameObjects.Text;
   private help!: Phaser.GameObjects.Text;
 
   constructor() {
     super('select');
   }
 
-  init({ picks, vsCpu }: Partial<MatchChoice>): void {
+  init({ picks, vsCpu, difficulty }: Partial<MatchChoice>): void {
+    if (difficulty) this.difficulty = difficulty;
     if (picks) this.cursor = [IDS.indexOf(picks[0]), IDS.indexOf(picks[1])];
     if (vsCpu !== undefined) this.vsCpu = vsCpu;
     this.locked = [false, false];
@@ -66,6 +70,7 @@ export class SelectScene extends Phaser.Scene {
 
     this.title = this.text(VIEW_W / 2, 55, '', 46);
     this.tags = [this.text(0, 0, '', 24, '#ffd34d'), this.text(0, 0, '', 24, '#6fd0ff')];
+    this.level = this.text(VIEW_W / 2, 455, '', 26);
     this.help = this.text(VIEW_W / 2, 500, '', 14, '#ffffff', 'system-ui, sans-serif');
     this.previous = controls.read(); // Whatever is still held shouldn't pick a dog.
     setCommandHandler((code) => this.onCommand(code));
@@ -101,6 +106,12 @@ export class SelectScene extends Phaser.Scene {
 
   private handleInput(): void {
     const now = controls.read();
+    if (this.vsCpu && this.startIn <= 0) {
+      const pressed = now[0] & ~this.previous[0];
+      const change = (pressed & Btn.Up ? 1 : 0) - (pressed & Btn.Down ? 1 : 0);
+      const index = DIFFICULTIES.indexOf(this.difficulty) + change;
+      this.difficulty = DIFFICULTIES[Phaser.Math.Clamp(index, 0, DIFFICULTIES.length - 1)];
+    }
     for (const player of [0, 1] as const) {
       const pressed = now[player] & ~this.previous[player];
       // Against the CPU, P1 chooses their own dog and then the opponent.
@@ -142,14 +153,18 @@ export class SelectScene extends Phaser.Scene {
     this.title.setText(
       this.startIn > 0 ? 'HERE WE GO!' : this.vsCpu && this.locked[0] ? 'CHOOSE YOUR OPPONENT' : this.vsCpu ? 'CHOOSE YOUR DOG' : 'CHOOSE YOUR DOGS',
     );
+    this.level
+      .setVisible(this.vsCpu)
+      .setText(`CPU: ${this.difficulty.toUpperCase()}`)
+      .setColor({ easy: '#8fe08a', normal: '#ffd34d', hard: '#ff7a5c' }[this.difficulty]);
     this.help.setText(
       this.vsCpu
-        ? 'A / D  Move      F  Choose      Esc  Back            1  vs CPU  (selected)      2  Two players'
+        ? 'A / D  Move      F  Choose      W / S  Difficulty      Esc  Back            1  vs CPU  (selected)      2  Two players'
         : 'P1: A / D, F to choose      P2: Arrows, J to choose      Esc  Back            1  vs CPU      2  Two players  (selected)',
     );
 
     if (this.startIn > 0 && (this.startIn -= delta) <= 0) {
-      const choice: MatchChoice = { picks: [IDS[this.cursor[0]], IDS[this.cursor[1]]], vsCpu: this.vsCpu };
+      const choice: MatchChoice = { picks: [IDS[this.cursor[0]], IDS[this.cursor[1]]], vsCpu: this.vsCpu, difficulty: this.difficulty };
       this.scene.start('fight', choice);
     }
   }

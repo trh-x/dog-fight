@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIGHTERS } from '../src/fighters';
 import { STAGE_WIDTH } from '../src/sim/combat';
 import { MAX_ROUNDS, createMatch, step } from '../src/sim/step';
-import { Btn, U, type GameState, type MoveId } from '../src/sim/types';
+import { Btn, U, type Difficulty, type GameState, type MoveId } from '../src/sim/types';
 
 /** Every fighter against every other, both ways round. */
 const IDS = Object.keys(FIGHTERS);
@@ -442,6 +442,18 @@ describe('counter', () => {
     expect(bait(Btn.Light, special.startup + special.active).seen).toEqual(['hit']);
   });
 
+  it('is not hit by a ball landing on the same tick as the strike', () => {
+    let s = fight('dachshund', 'cockapoo', 80);
+    const seen: string[] = [];
+    for (let t = 0; t < 14; t++) {
+      if (t === 10) s.projectiles = [{ owner: 1, move: 'backSpecial', x: s.fighters[0].x + 600, y: 5000, vx: -620, vy: 0, life: 50 }];
+      s = step(s, [t === 0 ? Btn.Special : 0, t === 6 ? Btn.Light : 0]);
+      seen.push(...types(s.events));
+    }
+    expect(seen).toEqual(['counter', 'hit', 'block']);
+    expect(s.fighters[0].health).toBe(FIGHTERS.dachshund.health);
+  });
+
   it('shrugs off projectiles without hurting anyone', () => {
     const { seen, health } = bait(Btn.Right | Btn.Special, 0, 130);
     expect(seen).toEqual(['block']);
@@ -494,6 +506,22 @@ describe('CPU', () => {
     }
     expect(wins[0]).toBeGreaterThan(seeds * 0.2);
     expect(wins[1]).toBeGreaterThan(seeds * 0.2);
+  }, 60000);
+});
+
+describe('difficulty', () => {
+  it.each(IDS)('gets harder at each level for the %s', (id) => {
+    const winRate = (a: Difficulty, b: Difficulty) => {
+      let wins = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        let s = createMatch({ fighters: [id, id], cpu: [a, b], seed: seed * 1237 });
+        while (s.phase !== 'matchEnd') s = step(s, [0, 0]);
+        if (s.winner === 0) wins++;
+      }
+      return wins / 60;
+    };
+    expect(winRate('normal', 'easy')).toBeGreaterThan(0.65);
+    expect(winRate('hard', 'normal')).toBeGreaterThan(0.65);
   }, 60000);
 });
 

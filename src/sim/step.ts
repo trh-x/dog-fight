@@ -14,6 +14,7 @@ import {
   TICKS_PER_SECOND,
   U,
   type AttackButton,
+  type Difficulty,
   type FighterState,
   type GameState,
   type Input,
@@ -43,7 +44,8 @@ export const BACK_THROW_X = 55;
 
 export interface MatchOptions {
   fighters: [string, string];
-  cpu?: [boolean, boolean];
+  /** Which sides the CPU plays, and how well. `true` means normal. */
+  cpu?: [boolean | Difficulty, boolean | Difficulty];
   seed?: number;
 }
 
@@ -80,8 +82,8 @@ function createFighter(def: string, slot: 0 | 1): FighterState {
 }
 
 export function createMatch({ fighters, cpu = [false, false], seed = 1 }: MatchOptions): GameState {
-  const makeCpu = (on: boolean, i: number) =>
-    on ? { rng: (seed + i * 7919) >>> 0, hold: 'none' as const, timer: 20, reacted: false } : null;
+  const makeCpu = (on: boolean | Difficulty, i: number) =>
+    on ? { level: on === true ? ('normal' as const) : on, rng: (seed + i * 7919) >>> 0, hold: 'none' as const, timer: 20, reacted: false } : null;
   return {
     tick: 0,
     phase: 'intro',
