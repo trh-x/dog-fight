@@ -1,15 +1,17 @@
 # To do
 
 ## Next, in order
-1. **Sound effects**, generated in code so there are no audio files to license. The user has to judge how they sound.
+1. **Online play, step 1: rollback.** The plan is in [docs/online-play.md](docs/online-play.md). It needs no server, and comes before sound because sound has to cope with replayed ticks.
+2. **Sound effects**, generated in code so there are no audio files to license. The user has to judge how they sound.
    - Fighting: light and heavy hits, blocks, whooshes, throws, K.O.
    - Dogs: a different bark each, and a yelp when knocked down
    - Props: chicken squeaks, ball bounces, digging
    - Match: round bell, winner's jingle, menu clicks
    - A mute key that remembers the choice
-2. **Play it with other people**, to settle the questions below. Uploading it to the site would help; see Deploying in the README.
-3. **A fourth dog**, probably the Border Collie: herds opponents and keeps them at a distance, which nobody does yet. It would also be the first real test of the new-fighter skill. The Greyhound (very fast, fragile) is the other one from the original line-up.
-4. **Humans.** They need their own renderer, and can have arm grabs to themselves. Best left until the dogs feel right.
+3. **Online play, step 2: invite links.** Needs a small server.
+4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
+5. **A fourth dog**, probably the Border Collie: herds opponents and keeps them at a distance, which nobody does yet. It would also be the first real test of the new-fighter skill. The Greyhound (very fast, fragile) is the other one from the original line-up.
+6. **Humans.** They need their own renderer, and can have arm grabs to themselves. Best left until the dogs feel right.
 
 ## Judge by playing
 - Do Bull Rush and the Tennis Ball feel fair?
