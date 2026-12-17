@@ -1,9 +1,15 @@
 # To do
 
-## Next
-- Sound effects, with a mute key. Squeaks especially.
-- Humans. They need their own renderer, and can have arm grabs to themselves.
-- More dogs. Greyhound (very fast, fragile) and Border Collie (herds opponents from a distance) were in the original line-up.
+## Next, in order
+1. **Sound effects**, generated in code so there are no audio files to license. The user has to judge how they sound.
+   - Fighting: light and heavy hits, blocks, whooshes, throws, K.O.
+   - Dogs: a different bark each, and a yelp when knocked down
+   - Props: chicken squeaks, ball bounces, digging
+   - Match: round bell, winner's jingle, menu clicks
+   - A mute key that remembers the choice
+2. **Play it with other people**, to settle the questions below. Uploading it to the site would help; see Deploying in the README.
+3. **A fourth dog**, probably the Border Collie: herds opponents and keeps them at a distance, which nobody does yet. It would also be the first real test of the new-fighter skill. The Greyhound (very fast, fragile) is the other one from the original line-up.
+4. **Humans.** They need their own renderer, and can have arm grabs to themselves. Best left until the dogs feel right.
 
 ## Judge by playing
 - Do Bull Rush and the Tennis Ball feel fair?
