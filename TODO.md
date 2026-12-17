@@ -8,6 +8,7 @@
 ## Judge by playing
 - Do Bull Rush and the Tennis Ball feel fair?
 - Is the window for breaking throws right? It's `BREAK_TICKS` in `src/sim/combat.ts`.
+- Is the Dachshund the one to beat? The aim is gentle rock-paper-scissors, with no match-up beyond 60/40: Cockapoo over Dachshund, Dachshund over Bulldog, Bulldog over Cockapoo. Between CPUs the last two are about 58%, but Cockapoo against Dachshund is even, which leaves the Cockapoo slightly the weakest overall. If that holds up between people, try letting the Tennis Ball interrupt Play Dead instead of bouncing off. Changing anyone's health or damage would shift their other match-up too. The CPU doesn't throw balls at Play Dead on purpose, so teach it to before trusting the balance figures.
 - Are easy and hard far enough from normal? The numbers are `SKILLS` in `src/sim/cpu.ts`.
 - Does Play Dead stay useful once people know about it? If not, shorten its recovery.
 - Play Dead uses a standing-height hurtbox on purpose, so that high attacks trigger it. If that looks wrong, change the animation, not the box.
