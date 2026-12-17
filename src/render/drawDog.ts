@@ -90,6 +90,19 @@ export const tailSpinAngle = (frame: number, hold: number) =>
   Math.min(1, Math.max(0, (frame - TAIL_SPIN.start) / (hold - TAIL_SPIN.start))) ** 1.3 * TAIL_SPIN.turns * Math.PI * 2;
 /** Beats of the belly trap: roll over and look sweet, then all four feet at once. */
 export const BELLY_TRAP = { rolled: 9, snap: 19 };
+/**
+ * Knock It Off, one frame at a time: the mug appears on the fence, gets two taps, and teeters on the edge
+ * while she considers it. The last push is the move's startup, when the simulation lets it go.
+ */
+export const KNOCK = { appear: 4, taps: [5, 9], teeter: 11 };
+/** How far ahead of her the mug is on the fence, and how far it's tipped, before it falls. */
+export function mugOnFence(frame: number): { ahead: number; tilt: number } {
+  const taps = KNOCK.taps.filter((t) => frame >= t).length;
+  const ahead = 52 + taps * 5 + (frame >= KNOCK.teeter ? 5 : 0);
+  const tilt = frame >= KNOCK.teeter ? 0.22 + Math.sin(frame * 1.9) * 0.14 : KNOCK.taps.includes(frame) ? 0.12 : 0;
+  return { ahead, tilt };
+}
+export const MUG_SIZE = 1.3;
 /** Beats of the scratching post: when the claws start, and when she hops over. */
 export const SCRATCH = { start: 6, hop: 26 };
 /** Beats of the slam: a few bonks with the rubber chicken, rear up, then one big whack. */
@@ -220,9 +233,12 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         } else set({ rot: 1.15, headRot: -1.0, stretch: 10, handFX: 6, handFY: s + 46, handBX: -4, handBY: s + 40, footFX: -6, footFY: -14, footBX: -14, footBY: -18 });
         return true;
       case 'backSpecial':
-        // Looking straight at you while she does it.
-        if (f.frame < m.startup) set({ stretch: 10, lean: 4, headX: 0, handFX: 34 + Math.max(0, f.frame - 6), handFY: 118, handBX: 12, handBY: s - 14 });
-        else if (f.frame < m.startup + 12) set({ stretch: 10, lean: 12, headX: 2, handFX: 70, handFY: 112, handBX: 12, handBY: s - 14 });
+        // Up on her toes, one paw on the fence, giving it little pats. Then the push, and back down.
+        if (f.frame < m.startup) {
+          const { ahead } = mugOnFence(f.frame);
+          const pat = KNOCK.taps.includes(f.frame) || f.frame === m.startup - 1 ? 8 : 0;
+          set({ stretch: 10, lean: 4, headX: 2, headY: 2, handFX: ahead - 16 + pat, handFY: 120, handBX: 12, handBY: s - 14 });
+        } else if (f.frame < m.startup + 6) set({ stretch: 10, lean: 10, headX: 4, handFX: 76, handFY: 116, handBX: 12, handBY: s - 14 });
         return true;
       case 'downSpecial':
         // Arched, puffed up, and on tiptoe.
@@ -618,10 +634,12 @@ export const pickupFrame = (m: MoveDef) => m.duckTicks ?? 0;
 export const BALL_X = 54;
 
 /** Someone's tea, left on the fence. (x, y) is its middle. */
-export function drawMug(g: G, x: number, y: number, angle: number): void {
+export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): void {
   g.save();
   g.translateCanvas(x, y);
   g.rotateCanvas(angle);
+  g.scaleCanvas(MUG_SIZE, MUG_SIZE);
+  if (alpha < 1) g.setAlpha(alpha);
   g.lineStyle(8, 0x2a2e37).strokeCircle(12, 0, 7);
   g.lineStyle(4, 0xe8483f).strokeCircle(12, 0, 7);
   g.fillStyle(0x2a2e37).fillRoundedRect(-14, -14, 27, 29, 4);
@@ -632,6 +650,7 @@ export function drawMug(g: G, x: number, y: number, angle: number): void {
   g.lineStyle(3.5, 0xffffff).lineBetween(-5, 2, 4, 2);
   g.fillStyle(0xffffff);
   for (const [bx, by] of [[-6, 0], [-6, 4], [5, 0], [5, 4]]) g.fillCircle(bx, by, 2.2);
+  g.setAlpha(1);
   g.restore();
 }
 
@@ -1072,6 +1091,13 @@ function catHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterS
     } else {
       // Green, slit, and half shut: she's not impressed. Wide and black when hunting.
       const hunting = f.action === 'attack' && f.move === 'special';
+      const m = currentMove(f);
+      if (f.action === 'attack' && f.move === 'backSpecial' && m && f.frame >= m.startup && f.frame < m.startup + m.recovery) {
+        // Eyes shut, very pleased with herself.
+        g.lineStyle(2.5, look.outline);
+        for (const [ex, er] of [[x + 6, 5], [x + 22, 4]]) g.beginPath().arc(ex, y - 2, er, Math.PI * 1.15, Math.PI * 1.85).strokePath();
+        return;
+      }
       for (const [ex, er] of [[x + 6, 6], [x + 22, 4.8]]) {
         g.fillStyle(0xc6e645).fillCircle(ex, y - 4, er);
         if (hunting) g.fillStyle(0x14160f).fillCircle(ex + 0.5, y - 4, er * 0.75);

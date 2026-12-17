@@ -67,10 +67,10 @@ export const cat: FighterDef = {
       name: 'Knock It Off',
       startup: 16, active: 1, recovery: 20,
       damage: 9, hitstun: 22, blockstun: 14, knockback: 320, hitstop: 8,
-      hitbox: { x: -13, y: -13, w: 26, h: 26 },
+      hitbox: { x: -16, y: -16, w: 32, h: 32 },
       height: 'overhead',
       // Off the top of the fence, and down onto them.
-      projectile: { x: 56, y: 126, speed: 470, gravity: 26, bounce: 0, life: 90, breaks: true },
+      projectile: { x: 70, y: 124, speed: 470, gravity: 26, bounce: 0, life: 90, breaks: true },
     },
     downSpecial: {
       name: 'Hissy Fit',

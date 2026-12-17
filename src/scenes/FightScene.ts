@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
-import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, KNOCK, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, mugOnFence, pickupFrame, throwStyle } from '../render/drawDog';
 import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
@@ -92,6 +92,8 @@ export class FightScene extends Phaser.Scene {
   private comboMs: [number, number] = [0, 0];
   private trail: [number, number] = [1, 1];
   private particles: Particle[] = [];
+  /** Spilt tea, soaking into the grass. */
+  private puddles: { x: number; ms: number; effect?: number }[] = [];
 
   constructor() {
     super('fight');
@@ -234,6 +236,7 @@ export class FightScene extends Phaser.Scene {
     this.accumulator = 0;
     this.waitingMs = 0;
     this.particles = [];
+    this.puddles = [];
     this.comboMs = [0, 0];
     this.popupMs = 0;
     this.trail = [1, 1];
@@ -297,6 +300,7 @@ export class FightScene extends Phaser.Scene {
   /** Takes back an effect for something that turned out not to have happened. */
   private cancelEffect(id: number): void {
     this.particles = this.particles.filter((p) => p.effect !== id);
+    this.puddles = this.puddles.filter((p) => p.effect !== id);
     if (this.popupEffect === id) this.popupMs = 0;
     if (this.shakeEffect === id) this.cameras.main.shakeEffect.reset();
     this.comboEffects.forEach((effect, side) => {
@@ -350,9 +354,14 @@ export class FightScene extends Phaser.Scene {
         this.say('TSK!', x, y - 60, 600);
         this.burst(x, y, 8, [0xff5a3d, 0xffd34d]);
         break;
-      case 'smash':
-        this.burst(x, y - 4, 14, [0xe8483f, 0xffffff, 0x8a5a2e]);
+      case 'smash': {
+        const floor = e.y === 0;
+        this.burst(x, floor ? FLOOR - 8 : y, 16, [0xe8483f, 0xffffff, 0xe8483f, 0x8a5a2e]);
+        this.burst(x, floor ? FLOOR - 4 : y, 8, [0x8a5a2e, 0xb07a45]);
+        if (floor) this.puddles.push({ x, ms: 1600, effect: this.effect });
+        this.say(floor ? 'smash!' : 'clonk!', x, (floor ? FLOOR : y) - 60, 500);
         break;
+      }
       case 'revive':
         this.say('8 LIVES LEFT', Phaser.Math.Clamp(x, 100, VIEW_W - 100), FLOOR - 175, 1300);
         this.burst(x, y - 50, 22, [0xc6e645, 0xffffff]);
@@ -465,6 +474,12 @@ export class FightScene extends Phaser.Scene {
   private drawFighters(time: number, dt: number): void {
     const { fighters, hitstop } = this.state;
     this.shadows.clear();
+    for (const p of this.puddles) {
+      p.ms -= dt;
+      const left = Math.min(1, p.ms / 600);
+      this.shadows.fillStyle(0x7a4f26, 0.75 * left).fillEllipse(p.x, FLOOR + 3, 46 + (1 - left) * 10, 9);
+    }
+    this.puddles = this.puddles.filter((p) => p.ms > 0);
     // A thrower goes first, because its victim is positioned from its mouth.
     const order = fighters[1].action === 'throw' ? [1, 0] : [0, 1];
     order.forEach((i) => {
@@ -525,7 +540,13 @@ export class FightScene extends Phaser.Scene {
 
     for (const p of this.state.projectiles) {
       const def = getDef(this.state.fighters[p.owner].def).moves[p.move];
-      if (def.projectile!.breaks) drawMug(g, p.x / U, FLOOR - p.y / U, (def.projectile!.life - p.life) * 0.09 * Math.sign(p.vx));
+      if (def.projectile!.breaks) {
+        // Spilling as it goes.
+        const age = def.projectile!.life - p.life;
+        for (let k = 1; k <= Math.min(4, age); k++)
+          g.fillStyle(0x8a5a2e).fillCircle((p.x - p.vx * k * 1.7) / U, FLOOR - (p.y - p.vy * k * 1.7 + k * k * 20) / U, 4.5 - k * 0.7);
+        drawMug(g, p.x / U, FLOOR - p.y / U, (0.36 + age * 0.13) * Math.sign(p.vx));
+      }
       else drawBall(g, p.x / U, FLOOR - p.y / U, p.x / 2600);
     }
     this.state.fighters.forEach((f, i) => {
@@ -541,9 +562,9 @@ export class FightScene extends Phaser.Scene {
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
       if (this.hasBall(i) && move.projectile!.breaks) {
-        // Edged along the top of the fence, a nudge at a time.
-        const nudge = Math.floor(Math.max(0, f.frame - 5) / 4) * 4;
-        drawMug(g, f.x / U + f.facing * (44 + nudge), FLOOR - 128, f.frame % 4 === 1 ? 0.1 : 0);
+        // On the fence all along, of course. It just hadn't been noticed.
+        const { ahead, tilt } = mugOnFence(f.frame);
+        drawMug(g, f.x / U + f.facing * ahead, FLOOR - 124, tilt * f.facing, Math.min(1, (f.frame + 1) / KNOCK.appear));
       } else if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
         // Sound waves from the bark.
