@@ -12,7 +12,7 @@
 4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
 5. **The squirrel.** The cat is built. All the fighter ideas are in [docs/fighters.md](docs/fighters.md).
 6. **Ladder mode:** a run of CPU fights that get harder, with a boss at the end.
-7. **Bosses:** the rhino, then the lion. Only the CPU plays them.
+7. **Bosses:** the honey badger, the rhino, then the lion. Only the CPU plays them.
 8. **More dogs, and humans**, if wanted. Humans need their own renderer, and can have arm grabs to themselves. The dog catcher could be a boss.
 
 ## Judge by playing

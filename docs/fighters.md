@@ -2,9 +2,9 @@
 
 The story: the dogs' park is being invaded, first by other animals and then by something that has escaped from the zoo.
 
-These are starting points, not decisions. The user chose the animals (cat and squirrel first, lion and rhino as bosses; the cat is built) and the dog breeds. The moves are suggestions. The `new-fighter` skill covers how to build one.
+These are starting points, not decisions. The user chose the animals (cat and squirrel first, lion and rhino as bosses, and a honey badger; the cat is built) and the dog breeds. The moves are suggestions. The `new-fighter` skill covers how to build one.
 
-**Order:** squirrel, ladder mode, rhino, lion. More dogs and humans after that, if wanted.
+**Order:** squirrel, ladder mode, honey badger, rhino, lion. More dogs and humans after that, if wanted.
 
 **How many:** six playable fighters make 15 pairings to balance, and eight make 28. Stop at about eight and pick the funniest, which probably means not building every dog below. Bosses don't count, because only the CPU plays them.
 
@@ -37,14 +37,25 @@ Played only by the CPU, so they can be unfair as long as you can learn to beat t
 - Room for their size. A rhino might be twice as wide as the Bulldog
 - Probably not being throwable, since throws haul the victim about
 
-### 1. Rhino
+### 1. Honey badger
 
-A wall of muscle. First, because he's mostly one big, readable charge.
+Small, and afraid of nothing. Where he goes is a suggestion: the first boss, because he's the first sign that the zoo has a hole in its fence, and the joke is that the smallest boss is the one who won't back down. He's about dog-sized, so he could also be playable, perhaps unlocked by beating him.
+
+- **Doesn't Care:** hits still hurt him, but light ones don't interrupt him. The Bulldog's Bull Rush absorbs one hit; this is all the time.
+- **Loose Skin:** grab him and he twists round and bites, so most throws backfire. Honey badgers really do this.
+- **Gets worse:** the less health he has, the faster he comes at you.
+- **How to beat him:** heavy hits and knockdowns still work, and he never blocks. Keep away, and make each hit count.
+
+If he's playable, not flinching needs a real cost, such as low damage or being unable to block.
+
+### 2. Rhino
+
+A wall of muscle. The first of the big ones, because he's mostly one big, readable charge.
 
 - Shrugs off light hits and charges the full width of the stage.
 - **How to beat him:** he can't stop. Jump the charge and he gets his horn stuck in the fence, leaving him wide open.
 
-### 2. Lion
+### 3. Lion
 
 The final boss, vain and lazy.
 
