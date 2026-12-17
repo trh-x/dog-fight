@@ -10,7 +10,7 @@
    - A mute key that remembers the choice
 3. **Online play, step 2: invite links.** Needs a small server.
 4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
-5. **A fifth dog**, if wanted: the Greyhound (very fast, fragile) is the one left from the original line-up.
+5. **More dogs**, if wanted: the Greyhound, then a Great Dane and a Chihuahua. Ideas for each are in [docs/fighters.md](docs/fighters.md).
 6. **Humans.** They need their own renderer, and can have arm grabs to themselves. Best left until the dogs feel right.
 
 ## Judge by playing
