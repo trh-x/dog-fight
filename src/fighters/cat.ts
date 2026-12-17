@@ -69,7 +69,7 @@ export const cat: FighterDef = {
       damage: 9, hitstun: 22, blockstun: 14, knockback: 320, hitstop: 8,
       hitbox: { x: -16, y: -16, w: 32, h: 32 },
       height: 'overhead',
-      // Off the top of the fence, and down onto them.
+      // Pushed off, and down onto them.
       projectile: { x: 70, y: 124, speed: 470, gravity: 26, bounce: 0, life: 90, breaks: true },
     },
     downSpecial: {

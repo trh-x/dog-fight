@@ -91,12 +91,12 @@ export const tailSpinAngle = (frame: number, hold: number) =>
 /** Beats of the belly trap: roll over and look sweet, then all four feet at once. */
 export const BELLY_TRAP = { rolled: 9, snap: 19 };
 /**
- * Knock It Off: the mug appears on the fence, she slides it to the edge, then lifts her paw off and
+ * Knock It Off: the mug appears by her paw, she slides it along, then lifts her paw off and
  * watches it rock while she considers it. The move's startup is the last push, when the simulation lets it go.
  */
 export const KNOCK = { appear: 4, push: [3, 9], teeter: 9 };
-/** How far ahead of her the mug is on the fence, and how far it's tipped, before it falls. */
-export function mugOnFence(frame: number): { ahead: number; tilt: number } {
+/** How far ahead of her the mug is, and how far it's tipped, before it falls. */
+export function mugInReach(frame: number): { ahead: number; tilt: number } {
   const [from, to] = KNOCK.push;
   const t = Math.min(1, Math.max(0, (frame - from) / (to - from)));
   const ahead = 52 + (t * t * (3 - 2 * t)) * 15; // Eased, so it doesn't jerk at either end.
@@ -238,7 +238,7 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       case 'backSpecial':
         // Up on her toes, one paw on the mug, sliding it along. Then the push, and back down.
         if (f.frame < m.startup) {
-          const { ahead } = mugOnFence(f.frame);
+          const { ahead } = mugInReach(f.frame);
           // Paw lifted off to watch it rock, then back for the last push.
           const off = f.frame >= KNOCK.teeter && f.frame < m.startup - 2;
           set({ stretch: 10, lean: off ? 0 : 4, headX: 2, headY: 2, handFX: ahead - (off ? 26 : 14), handFY: off ? 128 : 120, handBX: 12, handBY: s - 14 });
@@ -637,7 +637,7 @@ function backflipAngle(f: FighterState, look: Look): number | null {
 export const pickupFrame = (m: MoveDef) => m.duckTicks ?? 0;
 export const BALL_X = 54;
 
-/** Someone's tea, left on the fence. (x, y) is its middle. */
+/** Someone's tea, left out in the park. (x, y) is its middle. */
 export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): void {
   g.save();
   g.translateCanvas(x, y);

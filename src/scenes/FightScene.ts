@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
-import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, KNOCK, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, mugOnFence, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, KNOCK, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, mugInReach, pickupFrame, throwStyle } from '../render/drawDog';
 import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
@@ -562,8 +562,8 @@ export class FightScene extends Phaser.Scene {
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
       if (this.hasBall(i) && move.projectile!.breaks) {
-        // On the fence all along, of course. It just hadn't been noticed.
-        const { ahead, tilt } = mugOnFence(f.frame);
+        // There all along, of course. It just hadn't been noticed.
+        const { ahead, tilt } = mugInReach(f.frame);
         drawMug(g, f.x / U + f.facing * ahead, FLOOR - 124, tilt * f.facing, Math.min(1, (f.frame + 1) / KNOCK.appear));
       } else if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
