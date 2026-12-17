@@ -416,10 +416,8 @@ export class FightScene extends Phaser.Scene {
   /** Puffing up that fast leaves some of it behind. */
   private shedFur(): void {
     for (const f of this.state.fighters)
-      if (isPuffedUp(f) && f.frame === currentMove(f)!.startup) {
-        this.burst(f.x / U, FLOOR - 95, 18, [0xf6f2ec, 0xffffff]);
-        this.shake(140, 4);
-      }
+      if (isPuffedUp(f) && f.frame === currentMove(f)!.startup)
+        this.burst(f.x / U, FLOOR - 85, 7, [0xf6f2ec, 0xffffff]);
   }
 
   /** Digging kicks soil out behind the dog. */
@@ -585,19 +583,16 @@ export class FightScene extends Phaser.Scene {
     const fade = Math.max(0, 1 - t / (move.active + 6));
     const x = f.x / U;
     for (const side of [1, -1]) {
-      for (let wave = 0; wave < 2; wave++) {
-        const r = 70 + wave * 12 + t * 1.2;
-        const points = Array.from({ length: 9 }, (_, i) => {
-          const a = -0.95 + (i / 8) * 1.25;
-          const jag = r + (i % 2 ? 5 : -3);
-          return new Phaser.Math.Vector2(x + side * Math.cos(a) * jag, FLOOR - 92 + Math.sin(a) * jag);
-        });
-        g.lineStyle(6.5 - wave, 0x2a2e37, fade * 0.8).strokePoints(points);
-        g.lineStyle(3.5 - wave * 0.8, wave % 2 ? 0xffffff : 0xc6e645, fade).strokePoints(points);
-      }
+      const r = 62 + t * 1.2;
+      const points = Array.from({ length: 9 }, (_, i) => {
+        const a = -0.95 + (i / 8) * 1.1;
+        const jag = r + (i % 2 ? 4 : -3);
+        return new Phaser.Math.Vector2(x + side * Math.cos(a) * jag, FLOOR - 88 + Math.sin(a) * jag);
+      });
+      g.lineStyle(3, 0xffffff, fade * 0.85).strokePoints(points);
     }
     // Said again every frame, so that it stops by itself if this turns out not to have happened.
-    this.say('HISSSSS!', x + Math.sin(t * 2.4) * 3, FLOOR - 205, 60);
+    this.say('hisss!', x, FLOOR - 178, 60);
   }
 
   /** A hard stare, as long as it reaches. */

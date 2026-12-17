@@ -18,6 +18,7 @@ These come from the user's reactions, and apply to changing a move as much as ad
 - **Names are promises.** A "Squeaky Toy Slam" with no toy in it felt wrong. Show what the name says.
 - **Props are dog toys or dog things, with a believable source.** A ball that appeared in the mouth looked regurgitated. Picking it up off the grass fixed it.
 - **Animation must not cost the player.** Don't lengthen startup or recovery to fit in a flourish. A throw's `hold` is the exception, because neither dog can be hit during it.
+- **Keep a fighter's moves in proportion.** The cat's Hissy Fit was underwhelming as a small pose change, then too extreme at nearly twice her size with waves and screen shake. A strong pose at close to normal size was the answer.
 - **Keep fast motion where the fight is.** Something streaking past behind a character was distracting and got removed.
 
 ## Checking your work

@@ -730,16 +730,16 @@ export function isPuffedUp(f: FighterState): boolean {
   return f.def === 'cat' && f.action === 'attack' && f.move === 'downSpecial' && !!m && f.frame >= m.startup - 1 && f.frame < m.startup + m.active + 7;
 }
 
-/** Side on, back arched, on tiptoe, with every hair on end. Fills the hitbox, which reaches both ways. */
+/** Side on, back arched, on tiptoe, with every hair on end. */
 function drawPuffedCat(g: G, look: Look, f: FighterState, time: number, flash: boolean): void {
   const c = (v: number) => (flash ? 0xffffff : v);
   const m = currentMove(f)!;
   const age = f.frame - (m.startup - 1);
-  // Bursts out bigger than life, settles, then deflates.
+  // A little bigger than usual, then deflates. Any larger and it upstages her other moves.
   const left = m.startup + m.active + 7 - f.frame;
-  const size = age < 1 ? 0.8 : age < 3 ? 1.15 : left < 4 ? 0.82 + left * 0.05 : 1.02;
+  const size = age < 1 ? 0.72 : age < 3 ? 0.88 : left < 4 ? 0.7 + left * 0.03 : 0.83;
   g.save();
-  g.translateCanvas(Math.sin(time / 9) * 1.8, 0); // Shaking with rage.
+  g.translateCanvas(Math.sin(time / 12), 0); // Trembling with rage.
   g.scaleCanvas(size, size);
 
   // Hip, over the top, to the shoulders.
@@ -781,9 +781,9 @@ function drawPuffedCat(g: G, look: Look, f: FighterState, time: number, flash: b
   leg(-17, -15, look.shade);
   leg(13, 11, look.shade);
   for (const [col, grow] of [[look.outline, 3], [look.fur, 0]]) {
-    bristle(tail, [1, -1], 7, grow, col);
+    bristle(tail, [1, -1], 4, grow, col);
     for (const p of tail) g.fillStyle(c(col)).fillCircle(p.x, p.y, p.r + grow);
-    bristle(spine, [1], 13, grow, col);
+    bristle(spine, [1], 8, grow, col);
     for (const p of spine) g.fillStyle(c(col)).fillCircle(p.x, p.y, p.r + grow);
   }
   if (!flash) {
