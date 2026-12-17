@@ -42,7 +42,7 @@ Two rules about numbers:
 
 Names over about 16 characters collide with the notes in the move list.
 
-**Look for an existing option before adding a mechanic:** `advance`, `armour`, `invuln`, `rise`, `projectile`, `burrow`, `counter`, `drive`, `circle`, `duckTicks`. If you do need a new one, add it to `MoveDef` as a general option rather than testing for a fighter's id in `src/sim/`, then:
+**Look for an existing option before adding a mechanic:** `advance`, `armour`, `invuln`, `rise`, `projectile`, `burrow`, `counter`, `drive`, `circle`, `punish`, `duckTicks`, and `breaks` on a projectile. `FighterDef` has `spareLife` and `thrownTicks`. If you do need a new one, add it to `MoveDef` as a general option rather than testing for a fighter's id in `src/sim/`, then:
 
 - implement it in `step.ts` or `combat.ts`, with no Phaser, clock or `Math.random`
 - teach `cpu.ts` when to use it, or the CPU will waste it and the balance figures will mislead you
@@ -64,7 +64,7 @@ npx tsc --noEmit && npm test
 node .agents/skills/new-fighter/scripts/balance.mjs <id>
 ```
 
-The balance script plays 600 CPU matches against each other fighter, which takes 15 seconds or so per pairing and is accurate to about 4 points either way. Don't judge from fewer: an exact copy of the Dachshund once "beat" him 27 to 13 by luck. Aim for 40 to 60% in the new fighter's pairings. It also shows where the damage comes from: one move much above a third means the fighter is leaning on it. Adjust health and damage before touching timing, as timing is what makes a fighter feel right. Rerun after each change, because small changes move results a lot.
+The balance script plays 600 CPU matches against each other fighter, which takes 15 seconds or so per pairing and is accurate to about 4 points either way. Don't judge from fewer: an exact copy of the Dachshund once "beat" him 27 to 13 by luck. Aim for 40 to 60% in the new fighter's pairings. It also shows where the damage comes from: one move much above a third means the fighter is leaning on it. If one match-up is far off from the rest, look for a height mismatch first: a crouch a few pixels too low let the cat slip under two dogs' main attacks. Otherwise, adjust health and damage before touching timing, as timing is what makes a fighter feel right. Rerun after each change, because small changes move results a lot.
 
 These are CPU habits, not people, so say that when you report them.
 

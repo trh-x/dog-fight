@@ -88,6 +88,13 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     }
   }
 
+  // Pounce on a mistake, if there's time to get there before they recover.
+  const { special: pounce } = def.moves;
+  if (pounce.punish && foeMove && me.y === 0 && me.action !== 'attack' && gap > 5 && gap < 170) {
+    const left = foeMove.startup + foeMove.active + foeMove.recovery - foe.frame;
+    if (foe.frame >= foeMove.startup + foeMove.active && left > pounce.startup && roll(c) < skill.followUp) return commands.special;
+  }
+
   let attack: MoveId | null = null;
   if (c.timer > 0) {
     c.timer--;

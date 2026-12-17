@@ -1,7 +1,7 @@
 import { currentMove, isCircling } from '../sim/combat';
 import { BACK_THROW_X } from '../sim/step';
 import { U, type FighterState } from '../sim/types';
-import { BURRITO, DIG_PULL_FRAME, ROUND_UP, SLIDE_START, SIT, SLAM, bonkForce, scruffOffset, shakeSwing, tailSpinAngle, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
+import { BELLY_TRAP, BURRITO, DIG_PULL_FRAME, ROUND_UP, SCRATCH, SLIDE_START, SIT, SLAM, bonkForce, scruffOffset, shakeSwing, tailSpinAngle, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
 
 /** How far ahead the victim of a round up stands. */
 const ROUND_UP_X = 72;
@@ -40,6 +40,11 @@ export function drawOffset(f: FighterState): Offset {
     const a = ((f.frame - ROUND_UP.start) / (ROUND_UP.stop - ROUND_UP.start)) * ROUND_UP.laps * Math.PI * 2;
     const far = Math.sin(a);
     return { dx: ROUND_UP_X - Math.cos(a) * ROUND_UP_X, height: far * 12, turned: far < 0, behind: far > 0 };
+  }
+  if (f.action === 'throw' && throwStyle(f) === 'scratch' && f.frame >= SCRATCH.hop) {
+    // Over the top of them.
+    const t = Math.min(1, (f.frame - SCRATCH.hop) / 16);
+    return { dx: 0, height: Math.sin(t * Math.PI) * 92 };
   }
   if (f.action === 'throw' && throwStyle(f) === 'tailSpin') {
     const a = tailSpinAngle(f.frame, currentMove(f)!.grab!.hold);
@@ -152,6 +157,33 @@ export function placeVictim(thrower: FighterState, victim: FighterState, mouth: 
         rot: Math.sin(a * 1.5) * 0.28 * dizzy - shoved * 0.7,
         facing: Math.cos(a - 0.5) > 0 ? (ahead === 1 ? -1 : 1) : ahead,
         pose: { lean: 0, headX: 0, handFX: 30, handFY: 62, handBX: -28, handBY: 58, footFX: 14, footFY: 0, footBX: -14, footBY: 0 },
+      };
+    }
+    case 'bellyTrap': {
+      // Leaning in for a tickle, then stuck on the end of those feet.
+      const { frame } = thrower;
+      const lured = Math.min(1, frame / BELLY_TRAP.rolled);
+      const stuck = Math.min(1, Math.max(0, (frame - BELLY_TRAP.snap) / 4));
+      const rattle = stuck * Math.sin(frame * 1.5);
+      return {
+        x: lerp(vx, tx + ahead * 74, lured) + rattle * 3,
+        height: stuck * (38 + rattle * 7),
+        rot: 0.2 * lured + stuck * 0.35,
+        pose: stuck
+          ? { handFX: 40, handFY: 112, handBX: -24, handBY: 108, footFX: -18 - rattle * 10, footFY: 6, footBX: -26 + rattle * 10, footBY: 2 }
+          : { lean: 10, headX: 10, headY: -6, handFX: 44, handFY: 40 + Math.sin(frame * 0.9) * 6, handBX: 10, handBY: 40, footFX: 10, footFY: 0, footBX: -14, footBY: 0 },
+      };
+    }
+    case 'scratch': {
+      // Stiff as a post while she sharpens her claws, then left behind.
+      const { frame } = thrower;
+      const past = Math.min(1, Math.max(0, (frame - SCRATCH.hop) / (hold - SCRATCH.hop)));
+      const shudder = frame >= SCRATCH.start && frame < SCRATCH.hop ? Math.sin(frame * 1.7) * 2.5 : 0;
+      return {
+        x: lerp(lerp(vx, tx + ahead * 62, Math.min(1, frame / 5)), tx - ahead * BACK_THROW_X, past) + shudder,
+        height: past ** 3 * 55,
+        rot: -0.1 - past * 0.9,
+        pose: past ? undefined : { lean: 0, headX: -4, headY: 4, handFX: 12, handFY: 22, handBX: -12, handBY: 22, footFX: 7, footFY: 0, footBX: -7, footBY: 0 },
       };
     }
     case 'tailSpin': {

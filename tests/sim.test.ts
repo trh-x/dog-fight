@@ -594,6 +594,100 @@ describe('circling', () => {
   });
 });
 
+describe('the cat', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+  const { health, spareLife, thrownTicks, moves } = FIGHTERS.cat;
+
+  it('gets back up from one knockout a match, and only one', () => {
+    const start = fight('cockapoo', 'cat', 70);
+    start.fighters[1].health = 1;
+    const first = run(start, 12, tap(Btn.Light));
+    expect(types(first.events)).toEqual(['hit', 'revive']);
+    expect(first.s.phase).toBe('fight');
+    expect(first.s.fighters[1]).toMatchObject({ health: spareLife, action: 'knockdown', spareLifeUsed: true });
+    const up = run(first.s, 150).s;
+    expect(up.fighters[1].action).toBe('idle');
+
+    up.fighters[0].x = up.fighters[1].x - 70 * U;
+    up.fighters[1].health = 1;
+    const second = run(up, 12, tap(Btn.Light));
+    expect(types(second.events)).toEqual(['hit', 'ko']);
+    expect(second.s.winner).toBe(0);
+    // Still used up in the next round.
+    const next = run(second.s, 400).s;
+    expect(next.round).toBe(2);
+    expect(next.fighters[1]).toMatchObject({ health, spareLifeUsed: true });
+  });
+
+  it('wins a double knockout if she has a life left', () => {
+    const start = fight('cat', 'cockapoo', 70);
+    start.fighters[0].health = start.fighters[1].health = 1;
+    const { s, events } = run(start, 12, tap(Btn.Light), Btn.Light);
+    expect(types(events)).toContain('revive');
+    expect(s.winner).toBe(0);
+  });
+
+  it('lands on her feet after a throw, but not after other knockdowns', () => {
+    const downFor = (id: string, buttons: number) => {
+      let s = fight('cockapoo', id, 60);
+      let ticks = 0;
+      for (let t = 0; t < 200; t++) {
+        s = step(s, [t === 0 ? buttons : 0, 0]);
+        const f = s.fighters[1];
+        if (f.action === 'knockdown' && f.y === 0 && s.hitstop === 0) ticks++;
+      }
+      return ticks;
+    };
+    const throwing = Btn.Throw;
+    const sweep = Btn.Down | Btn.Heavy;
+    expect(downFor('cat', throwing)).toBeLessThanOrEqual(thrownTicks! + 1);
+    expect(downFor('cat', sweep)).toBe(downFor('bulldog', sweep));
+    expect(downFor('bulldog', throwing)).toBeGreaterThan(25);
+  });
+
+  it('never gets up from a throw in time to hit the thrower back for free', () => {
+    for (const id of IDS) {
+      for (const buttons of [Btn.Throw, Btn.Left | Btn.Throw]) {
+        let s = fight(id, 'cat', 60);
+        let free = -1;
+        let up = -1;
+        for (let t = 0; t < 200 && up < 0; t++) {
+          s = step(s, [t === 0 ? buttons : 0, 0]);
+          if (t > 10 && free < 0 && s.fighters[0].action === 'idle') free = t;
+          if (t > 10 && s.fighters[1].action === 'idle') up = t;
+        }
+        expect(free, id).toBeGreaterThan(0);
+        expect(up, id).toBeGreaterThan(free);
+      }
+    }
+  });
+
+  it('hits harder only when they are recovering', () => {
+    const { heavy } = moves;
+    const hitAt = (frame: number | null) => {
+      const start = fight('cat', 'bulldog', 80);
+      const f = start.fighters[1];
+      if (frame !== null) Object.assign(f, { action: 'attack', move: 'heavy', frame, hasHit: true });
+      const { s, events } = run(start, heavy.startup + 1, tap(Btn.Heavy));
+      return { lost: FIGHTERS.bulldog.health - s.fighters[1].health, punished: types(events).includes('punish') };
+    };
+    expect(hitAt(null)).toEqual({ lost: heavy.damage, punished: false });
+    const { startup, active } = FIGHTERS.bulldog.moves.heavy;
+    expect(hitAt(startup + active)).toEqual({ lost: heavy.damage + heavy.punish!, punished: true });
+  });
+
+  it('knocks a mug onto people, which must be blocked standing and smashes', () => {
+    const push = tap(Btn.Left | Btn.Special);
+    // Only start blocking as it falls, as holding away before that would walk out from under it.
+    const mug = (held: number) => types(run(run(fight('cat', 'bulldog', 150), 18, push).s, 40, 0, held).events);
+    expect(mug(Btn.Right)).toEqual(['smash', 'block']);
+    expect(mug(Btn.Right | Btn.Down)).toEqual(['smash', 'hit']);
+    const missed = run(fight('cat', 'bulldog', 500), 70, push);
+    expect(types(missed.events)).toEqual(['smash']);
+    expect(missed.s.projectiles).toEqual([]);
+  });
+});
+
 describe('CPU', () => {
   it.each(PAIRS.filter(([a, b]) => a < b))('%s vs %s always finishes, and either can win', (a, b) => {
     const wins = [0, 0];

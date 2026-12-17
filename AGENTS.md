@@ -1,6 +1,6 @@
 # Dog Fight
 
-A 2D fighting game where the fighters are dogs, with humans to come. See [README.md](README.md) for how to run it, the controls, the moves and how the code fits together, and [TODO.md](TODO.md) for loose ends.
+A 2D fighting game set in a dogs' park, where other animals have started to turn up. See [README.md](README.md) for how to run it, the controls, the moves and how the code fits together, and [TODO.md](TODO.md) for loose ends.
 
 ## Code
 
@@ -13,7 +13,7 @@ A 2D fighting game where the fighters are dogs, with humans to come. See [README
 
 These come from the user's reactions, and apply to changing a move as much as adding one.
 
-- **Dogs fight like dogs.** Throws use mouths, back legs and body weight, not arms. Arm grabs are being saved for humans.
+- **Animals fight like themselves.** Throws use mouths, back legs and body weight, not arms. Arm grabs are being saved for humans.
 - **Every fighter plays differently.** Specials must differ in what they do, not just how they look. A rolling charge was dropped for being too close to the Cockapoo's whirl.
 - **Names are promises.** A "Squeaky Toy Slam" with no toy in it felt wrong. Show what the name says.
 - **Props are dog toys or dog things, with a believable source.** A ball that appeared in the mouth looked regurgitated. Picking it up off the grass fixed it.

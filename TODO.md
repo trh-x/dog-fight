@@ -10,7 +10,7 @@
    - A mute key that remembers the choice
 3. **Online play, step 2: invite links.** Needs a small server.
 4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
-5. **Other animals**, starting with the cat, then the squirrel. All the fighter ideas are in [docs/fighters.md](docs/fighters.md).
+5. **The squirrel.** The cat is built. All the fighter ideas are in [docs/fighters.md](docs/fighters.md).
 6. **Ladder mode:** a run of CPU fights that get harder, with a boss at the end.
 7. **Bosses:** the rhino, then the lion. Only the CPU plays them.
 8. **More dogs, and humans**, if wanted. Humans need their own renderer, and can have arm grabs to themselves. The dog catcher could be a boss.
@@ -22,6 +22,8 @@
 - Is the Border Collie annoying to fight? The Eye (reach, startup and `drive` in `src/fighters/collie.ts`) is the most likely to need tuning. Between CPUs she is even with the Cockapoo and Bulldog, and loses to the Dachshund 42 to 58.
 - Is Come By readable, or does blocking the other way feel unfair? A longer startup is the first thing to try.
 - The Dachshund does best of the four between CPUs, at 50 to 58% in every match-up.
+- Is the Tabby Cat's Pounce too good? It does over a third of her damage between CPUs. Trim its damage before its speed.
+- Is Nine Lives funny or infuriating? It's `spareLife` in `src/fighters/cat.ts`.
 - Are easy and hard far enough from normal? The numbers are `SKILLS` in `src/sim/cpu.ts`.
 - Does Play Dead stay useful once people know about it? If not, shorten its recovery.
 - Play Dead uses a standing-height hurtbox on purpose, so that high attacks trigger it. If that looks wrong, change the animation, not the box.

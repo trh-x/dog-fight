@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
-import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawChicken, drawMound, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
 import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
@@ -133,7 +133,7 @@ export class FightScene extends Phaser.Scene {
         VIEW_W / 2, VIEW_H - 16,
         this.online
           ? 'WASD + F G H  or  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      M Moves'
-          : 'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose dogs   M Moves   R Rematch   ` Boxes',
+          : 'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose fighters   M Moves   R Rematch   ` Boxes',
         { fontFamily: 'system-ui, sans-serif', fontSize: 11.5, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
@@ -194,11 +194,12 @@ export class FightScene extends Phaser.Scene {
           m.height === 'low' && 'low',
           m.height === 'overhead' && 'overhead',
           m.grab && (m.grab.breakable ? 'unblockable' : 'unblockable, unbreakable'),
-          m.projectile && 'projectile',
+          m.projectile && (m.projectile.breaks ? 'falls on them' : 'projectile'),
           m.counter && 'counters strikes',
           m.burrow && 'tunnels to them',
           m.drive && 'herds them away',
           m.circle && 'runs behind',
+          m.punish && 'punishes',
           m.armour && 'absorbs a hit',
           m.invuln && 'invincible start',
           m.knockdown && 'knocks down',
@@ -344,6 +345,18 @@ export class FightScene extends Phaser.Scene {
       case 'counter':
         this.say('GOTCHA!', x, y - 70, 800);
         break;
+      case 'punish':
+        this.say('TSK!', x, y - 60, 600);
+        this.burst(x, y, 8, [0xff5a3d, 0xffd34d]);
+        break;
+      case 'smash':
+        this.burst(x, y - 4, 14, [0xe8483f, 0xffffff, 0x8a5a2e]);
+        break;
+      case 'revive':
+        this.say('8 LIVES LEFT', Phaser.Math.Clamp(x, 100, VIEW_W - 100), FLOOR - 175, 1300);
+        this.burst(x, y - 50, 22, [0xc6e645, 0xffffff]);
+        this.shake(250, 8);
+        break;
       case 'penned':
         this.say('PENNED IN!', Phaser.Math.Clamp(x, 90, VIEW_W - 90), y - 90, 800);
         this.burst(x, y, 14, [0xd9c49a, 0xffffff]);
@@ -377,6 +390,16 @@ export class FightScene extends Phaser.Scene {
       };
       if (style === 'sit' && f.frame === SIT.plonk) thud(-50);
       if (style === 'slam' && f.frame === SLAM.impact) thud(88);
+      if (style === 'bellyTrap') {
+        const at = [BELLY_TRAP.rolled, BELLY_TRAP.snap].indexOf(f.frame);
+        if (at >= 0) this.say(['belly rub?', 'NOPE!'][at], f.x / U + f.facing * 30, FLOOR - 150, at ? 450 : 150);
+        if (f.frame > BELLY_TRAP.snap && f.frame < currentMove(f)!.grab!.hold && f.frame % 4 === 0)
+          this.burst(f.x / U + f.facing * 62, FLOOR - 62, 4, [0xffffff, 0xffd34d]);
+      }
+      if (style === 'scratch' && f.frame >= SCRATCH.start && f.frame < SCRATCH.hop) {
+        if (f.frame === SCRATCH.start) this.say('scritch scratch', f.x / U + f.facing * 45, FLOOR - 160, 330);
+        if (f.frame % 4 === 0) this.burst(f.x / U + f.facing * 46, FLOOR - 70, 4, [0xffffff, 0xd9c49a]);
+      }
       const bonk = [...SLAM.bonks, SLAM.impact].indexOf(f.frame);
       if (style === 'slam' && bonk >= 0) {
         const { x } = this.mouths[i];
@@ -492,7 +515,11 @@ export class FightScene extends Phaser.Scene {
     }
     this.particles = this.particles.filter((p) => p.life > 0);
 
-    for (const ball of this.state.projectiles) drawBall(g, ball.x / U, FLOOR - ball.y / U, ball.x / 2600);
+    for (const p of this.state.projectiles) {
+      const def = getDef(this.state.fighters[p.owner].def).moves[p.move];
+      if (def.projectile!.breaks) drawMug(g, p.x / U, FLOOR - p.y / U, (def.projectile!.life - p.life) * 0.09 * Math.sign(p.vx));
+      else drawBall(g, p.x / U, FLOOR - p.y / U, p.x / 2600);
+    }
     this.state.fighters.forEach((f, i) => {
       if (f.action === 'throw' && throwStyle(f) === 'tug' && this.state.fighters[1 - i].action === 'grabbed') {
         const [a, b] = [this.mouths[i], this.mouths[1 - i]];
@@ -505,7 +532,11 @@ export class FightScene extends Phaser.Scene {
       }
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
-      if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
+      if (this.hasBall(i) && move.projectile!.breaks) {
+        // Edged along the top of the fence, a nudge at a time.
+        const nudge = Math.floor(Math.max(0, f.frame - 5) / 4) * 4;
+        drawMug(g, f.x / U + f.facing * (44 + nudge), FLOOR - 128, f.frame % 4 === 1 ? 0.1 : 0);
+      } else if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
         // Sound waves from the bark.
         const t = f.frame - move.startup;
@@ -572,6 +603,14 @@ export class FightScene extends Phaser.Scene {
       bar(1, 0x5a2630);
       bar(this.trail[i], 0xffe9b0);
       bar(share, share > 0.5 ? 0x58c84d : share > 0.25 ? 0xf5b52e : 0xe8452f);
+      if (getDef(f.def).spareLife && !f.spareLifeUsed) {
+        // A heart for the life in hand.
+        const x = i === 0 ? left + BAR_W - 62 : left + 62;
+        for (const [colour, r] of [[0x1d2733, 8.5], [0xff6b8b, 5.5]]) {
+          g.fillStyle(colour).fillCircle(x - 5, 64, r).fillCircle(x + 5, 64, r);
+          g.fillTriangle(x - 5 - r * 0.95, 67, x + 5 + r * 0.95, 67, x, 68 + r * 1.35);
+        }
+      }
       for (let w = 0; w < WINS_NEEDED; w++) {
         const x = i === 0 ? left + BAR_W - 10 - w * 24 : left + 10 + w * 24;
         g.fillStyle(0x1d2733).fillCircle(x, 67, 10);
@@ -610,10 +649,10 @@ export class FightScene extends Phaser.Scene {
         const ko = fighters.some((f) => f.health <= 0);
         if (phaseTicks < 70) return [winner === null && ko ? 'DOUBLE K.O.!' : ko ? 'K.O.!' : 'TIME UP!', ''];
         if (winner === null) return ['DRAW', ''];
-        return [`${name} WINS`, fighters[winner].health === getDef(fighters[winner].def).health ? 'PERFECT! WHO\'S A GOOD DOG?' : ''];
+        return [`${name} WINS`, fighters[winner].health === getDef(fighters[winner].def).health ? (getDef(fighters[winner].def).praise ?? 'PERFECT! WHO\'S A GOOD DOG?') : ''];
       }
       case 'matchEnd':
-        return [winner === null ? 'DRAW' : 'BEST IN SHOW', `${winner === null ? '' : `${name} ${this.playerLabel(winner)}  `}${Math.max(...wins)} - ${Math.min(...wins)}${this.online ? '' : '     R  REMATCH     C  CHOOSE DOGS'}`];
+        return [winner === null ? 'DRAW' : 'BEST IN SHOW', `${winner === null ? '' : `${name} ${this.playerLabel(winner)}  `}${Math.max(...wins)} - ${Math.min(...wins)}${this.online ? '' : '     R  REMATCH     C  CHOOSE FIGHTERS'}`];
     }
   }
 }

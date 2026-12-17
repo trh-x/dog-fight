@@ -21,7 +21,7 @@ interface Look {
   paw: number;
   headY: number;
   headR: number;
-  face: 'curly' | 'jowly' | 'long' | 'collie';
+  face: 'curly' | 'jowly' | 'long' | 'collie' | 'cat';
   /** How far the mouth is from the middle of the head, if not worked out from its size. */
   muzzle?: number;
 }
@@ -43,9 +43,13 @@ const LOOKS: Record<string, Look> = {
     fur: 0x33333d, shade: 0x22222a, light: 0xffffff, outline: 0x0e0e14, collar: 0xff9f2e,
     hip: 38, shoulder: 72, bodyW: 40, limb: 12, paw: 9, headY: 102, headR: 19, face: 'collie', muzzle: 30,
   },
+  cat: {
+    fur: 0xa3abb8, shade: 0x5f6876, light: 0xf6f2ec, outline: 0x2a2e37, collar: 0xe8558f,
+    hip: 36, shoulder: 68, bodyW: 36, limb: 11, paw: 8, headY: 95, headR: 22, face: 'cat', muzzle: 22,
+  },
 };
 
-export type ThrowStyle = 'shake' | 'dig' | 'tug' | 'sit' | 'burrito' | 'slide' | 'roundUp' | 'tailSpin' | 'shove' | 'overhead' | 'slam';
+export type ThrowStyle = 'shake' | 'dig' | 'tug' | 'sit' | 'burrito' | 'slide' | 'roundUp' | 'tailSpin' | 'bellyTrap' | 'scratch' | 'shove' | 'overhead' | 'slam';
 
 /** Fighters without an entry get a plain shove and overhead toss. */
 const THROW_STYLES: Record<string, { forward: ThrowStyle; back: ThrowStyle }> = {
@@ -53,6 +57,7 @@ const THROW_STYLES: Record<string, { forward: ThrowStyle; back: ThrowStyle }> = 
   bulldog: { forward: 'tug', back: 'sit' },
   dachshund: { forward: 'burrito', back: 'slide' },
   collie: { forward: 'roundUp', back: 'tailSpin' },
+  cat: { forward: 'bellyTrap', back: 'scratch' },
 };
 
 /** How a throw is acted out. Only affects drawing. */
@@ -83,6 +88,10 @@ export const TAIL_SPIN = { start: 10, turns: 1.5 };
 /** How far round the swing is, in radians. 0 is straight ahead. */
 export const tailSpinAngle = (frame: number, hold: number) =>
   Math.min(1, Math.max(0, (frame - TAIL_SPIN.start) / (hold - TAIL_SPIN.start))) ** 1.3 * TAIL_SPIN.turns * Math.PI * 2;
+/** Beats of the belly trap: roll over and look sweet, then all four feet at once. */
+export const BELLY_TRAP = { rolled: 9, snap: 19 };
+/** Beats of the scratching post: when the claws start, and when she hops over. */
+export const SCRATCH = { start: 6, hop: 26 };
 /** Beats of the slam: a few bonks with the rubber chicken, rear up, then one big whack. */
 export const SLAM = { bonks: [8, 15, 22], rear: 26, swing: 30, impact: 33 };
 /** How far into a bonk the chicken is, from 0 (raised) to 1 (landed). */
@@ -132,6 +141,7 @@ const ALT_COLOURS: Record<string, Partial<Look>> = {
   bulldog: { fur: 0xc98d4e, shade: 0x7d4a26, light: 0xf4dcb4, collar: 0x3a6fd8 },
   dachshund: { fur: 0x3f3a44, shade: 0x28232d, light: 0xd98a4a, outline: 0x141118, collar: 0xe85f3a },
   collie: { fur: 0xa65c33, shade: 0x7c4022, outline: 0x3a1c0e, collar: 0x35b5a8 },
+  cat: { fur: 0xeb9a52, shade: 0xb4602a, outline: 0x43220f, collar: 0x3f8fe0 },
 };
 
 function lookFor(def: string, alt = false): Look {
@@ -183,6 +193,49 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       footFX: 23, footFY: 12 - run, footBX: 23, footBY: run,
     });
 
+  /** The cat's own attacks. Returns false to use the shared ones. */
+  const poseCat = (): boolean => {
+    const m = currentMove(f)!;
+    const windup = f.frame < m.startup * 0.6;
+    const out = !windup && f.frame < m.startup + m.active + 3;
+    const reach = m.hitbox.x + m.hitbox.w;
+    switch (f.move) {
+      case 'heavy':
+        // Both paws up, then raked down.
+        if (windup) set({ lean: -6, stretch: 6, handFX: 12, handFY: s + 42, handBX: 4, handBY: s + 40 });
+        else if (out) set({ lean: 18, headX: 6, handFX: reach, handFY: 66, handBX: reach - 8, handBY: 48, footFX: w * 0.8, footBX: -w * 0.6 });
+        return true;
+      case 'crouchLight':
+        set({ sink: 34, lean: 8, headX: 8, headY: -4, footFX: 14, footBX: -16, handFX: out ? reach : 8, handFY: out ? 12 : 26, handBX: 12, handBY: 8 });
+        return true;
+      case 'crouchHeavy':
+        // Straight through their legs.
+        allFours(out ? 14 : -8, out ? Math.sin(f.frame * 1.1) * 16 : 0);
+        return true;
+      case 'special':
+        if (f.frame < m.startup) {
+          // Chest down, bottom up, wiggling.
+          allFours(-12);
+          set({ rot: 1.72, headRot: -1.7, footFY: 12 + Math.sin(f.frame * 1.6) * 9, footBY: -Math.sin(f.frame * 1.6) * 9 });
+        } else set({ rot: 1.15, headRot: -1.0, stretch: 10, handFX: 6, handFY: s + 46, handBX: -4, handBY: s + 40, footFX: -6, footFY: -14, footBX: -14, footBY: -18 });
+        return true;
+      case 'backSpecial':
+        // Looking straight at you while she does it.
+        if (f.frame < m.startup) set({ stretch: 10, lean: 4, headX: 0, handFX: 34 + Math.max(0, f.frame - 6), handFY: 118, handBX: 12, handBY: s - 14 });
+        else if (f.frame < m.startup + 12) set({ stretch: 10, lean: 12, headX: 2, handFX: 70, handFY: 112, handBX: 12, handBY: s - 14 });
+        return true;
+      case 'downSpecial':
+        // Arched, puffed up, and on tiptoe.
+        if (out) set({ sink: -14, stretch: 10, lean: 0, headX: 12, headY: -6, handFX: 34, handFY: s + 34, handBX: -30, handBY: s + 34, footFX: 18, footBX: -18 });
+        else if (windup) set({ sink: 14 });
+        return true;
+      case 'airHeavy':
+        set({ rot: -0.75, footFX: out ? 40 : 14, footFY: out ? 2 : 16, footBX: out ? 34 : 8, footBY: out ? -10 : 8, handFX: 20, handFY: s + 12, handBX: 10, handBY: s + 4 });
+        return true;
+    }
+    return false;
+  };
+
   /** The Border Collie's own attacks. Returns false to use the shared ones. */
   const poseCollie = (): boolean => {
     const m = currentMove(f)!;
@@ -233,6 +286,11 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       break;
     }
     case 'crouch':
+      if (look.face === 'cat') {
+        // A loaf, more or less.
+        set({ sink: 34, lean: 6, headX: 10, headY: -4, footFX: w * 0.5, footBX: -w * 0.4, handFX: 22, handFY: 8, handBX: 14, handBY: 8 });
+        break;
+      }
       if (look.face === 'long') {
         allFours();
         break;
@@ -282,6 +340,12 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
       break;
     case 'knockdown':
     case 'ko':
+      if (landsOnFeet(f)) {
+        // Rights herself on the way down, then lands neatly on all fours.
+        if (f.y > 0) set({ rot: f.vy > 0 ? -0.9 : 0.5, handFX: 26, handFY: s - 20, handBX: 12, handBY: s - 24, footFX: 22, footFY: 6, footBX: -20, footBY: 4 });
+        else set({ rot: 0.5, sink: 18, lean: 8, handFX: 34, handFY: s - 30, handBX: 24, handBY: s - 34, footFX: 4, footBX: -12 });
+        break;
+      }
       set({ rot: f.y > 0 ? -1.1 : -Math.PI / 2, handFX: 24, handFY: s + 12, handBX: 20, handBY: s - 14, footFX: w * 0.5, footFY: 6, footBX: 0, footBY: 2 });
       break;
     case 'win': {
@@ -318,6 +382,25 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         if (f.frame < ROUND_UP.start) set({ lean: 10, headX: 12, handFX: 34, handFY: s - 10, handBX: 30, handBY: s - 20 });
         else if (f.frame < ROUND_UP.stop) allFours(8, Math.sin(f.frame * 1.1) * 18);
         else set({ lean: 20, headX: 16, headY: -10, handFX: 44, handFY: s - 4, handBX: 38, handBY: s - 16, footFX: w * 0.75, footBX: -w * 0.6 });
+        break;
+      }
+      if (style === 'bellyTrap') {
+        // On her back. In this rotated frame +x is up and height points behind her.
+        const kick = Math.sin(f.frame * 1.5) * 16;
+        if (f.frame < 4) set({ lean: 6, headX: 4 });
+        else if (f.frame < BELLY_TRAP.snap)
+          set({ rot: -1.5, headRot: 0.9, headX: 10, handFX: 34, handFY: s + 4, handBX: 30, handBY: s - 12, footFX: 30, footFY: 18, footBX: 26, footBY: 4 });
+        else if (held)
+          set({ rot: -1.5, headRot: 1.1, headX: 16, handFX: 46, handFY: 34, handBX: 42, handBY: 24, footFX: 46 + kick, footFY: -22 - kick * 0.5, footBX: 46 - kick, footBY: -18 + kick * 0.5 });
+        else set({ rot: -0.9, footFX: 54, footFY: 20, footBX: 46, footBY: 10, handFX: 14, handFY: s - 20 });
+        break;
+      }
+      if (style === 'scratch') {
+        // One paw up, one paw down, and stretch.
+        const rake = Math.sin(f.frame * 0.85) * 24;
+        if (f.frame < SCRATCH.hop) set({ lean: 10, headX: 2, headY: 4, stretch: 8, sink: 0, handFX: 46, handFY: s + 2 + rake, handBX: 42, handBY: s + 2 - rake, footFX: 8, footBX: -18 });
+        else if (held) set({ rot: 0.5, handFX: 30, handFY: s + 12, handBX: 20, handBY: s + 4, footFX: -8, footFY: 0, footBX: -20, footBY: -4 });
+        else set({ sink: 8, lean: 4, headY: 4 });
         break;
       }
       if (style === 'tailSpin') {
@@ -421,6 +504,7 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         break;
       }
       if (look.face === 'collie' && poseCollie()) break;
+      if (look.face === 'cat' && poseCat()) break;
       if (f.move === 'airLight') {
         set({ rot: 0.1, footFX: w * 0.4, footFY: 22, footBX: -w * 0.2, footBY: 14, handFX: out ? reach : 0, handFY: out ? height + 6 : s + 20 });
       } else if (m.crouching) {
@@ -531,6 +615,24 @@ function backflipAngle(f: FighterState, look: Look): number | null {
 /** When a thrown ball goes from the floor to the dog's mouth. Until then it lies BALL_X ahead. */
 export const pickupFrame = (m: MoveDef) => m.duckTicks ?? 0;
 export const BALL_X = 54;
+
+/** Someone's tea, left on the fence. (x, y) is its middle. */
+export function drawMug(g: G, x: number, y: number, angle: number): void {
+  g.save();
+  g.translateCanvas(x, y);
+  g.rotateCanvas(angle);
+  g.lineStyle(8, 0x2a2e37).strokeCircle(12, 0, 7);
+  g.lineStyle(4, 0xe8483f).strokeCircle(12, 0, 7);
+  g.fillStyle(0x2a2e37).fillRoundedRect(-14, -14, 27, 29, 4);
+  g.fillStyle(0xe8483f).fillRoundedRect(-11, -11, 21, 23, 2);
+  g.fillStyle(0xffffff).fillEllipse(-0.5, -11, 21, 6);
+  g.fillStyle(0x8a5a2e).fillEllipse(-0.5, -10.5, 16, 4);
+  // A bone on the side: it's the dogs' park.
+  g.lineStyle(3.5, 0xffffff).lineBetween(-5, 2, 4, 2);
+  g.fillStyle(0xffffff);
+  for (const [bx, by] of [[-6, 0], [-6, 4], [5, 0], [5, 4]]) g.fillCircle(bx, by, 2.2);
+  g.restore();
+}
 
 export function drawBall(g: G, x: number, y: number, spin: number): void {
   g.fillStyle(0x4b5a14).fillCircle(x, y, 12);
@@ -665,6 +767,18 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   } else if (look.face === 'long') {
     for (const [col, grow] of [[look.outline, 3], [look.fur, 0]])
       g.lineStyle(6 + grow * 2, c(col)).lineBetween(-w * 0.4, hipY, -w * 0.4 - 26, hipY - 14 + wag);
+  } else if (look.face === 'cat') {
+    // Long and curling at the end, or a bottle brush when cross.
+    const cross = f.move === 'downSpecial' && f.action === 'attack';
+    const [bx, by] = [-w * 0.4, hipY];
+    const curve: [number, number][] = [[bx, by], [bx - 14, by + 4], [bx - 25, by - 5], [bx - 29, by - 20], [bx - 25 + wag * 0.5, by - 35], [bx - 16 + wag, by - 43]];
+    for (const [col, grow] of [[look.outline, 3], [look.fur, 0]])
+      curve.forEach(([tx, ty], i) => {
+        const r = (cross ? 10 : 4.5) + grow;
+        if (i) g.lineStyle(r * 2, c(col)).lineBetween(curve[i - 1][0], curve[i - 1][1], tx, ty);
+        g.fillStyle(c(col)).fillCircle(tx, ty, r);
+      });
+    if (!flash) g.fillStyle(look.shade).fillCircle(curve[3][0], curve[3][1], 4.5).fillCircle(curve[5][0], curve[5][1], 4.5);
   } else if (look.face === 'collie') {
     // A big feathery plume with a white tip.
     const [tx, ty] = [-w * 0.4 - 26, hipY - 12 + wag];
@@ -694,6 +808,14 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   if (!flash) g.fillStyle(look.light).fillEllipse(shX * 0.5 + w * 0.2, (top + bottom) / 2 + 2, w * 0.5, (bottom - top) * 0.75);
   if (look.face === 'jowly' && !flash) g.fillStyle(look.shade).fillEllipse(-w * 0.26, hipY - 12, w * 0.36, 26);
 
+  if (look.face === 'cat' && !flash) {
+    // Stripes down her back.
+    g.lineStyle(4, look.shade);
+    for (let i = 0; i < 3; i++) {
+      const sy = top + 12 + ((bottom - top) * i) / 3.2;
+      g.lineBetween(shX * 0.5 - w * 0.44, sy, shX * 0.5 - w * 0.12, sy + 3);
+    }
+  }
   if (look.face === 'collie') {
     // Shaggy white ruff.
     for (const [rx, ry, rr] of [[w * 0.3, 6, 11], [w * 0.4, 18, 9], [w * 0.16, 16, 11]])
@@ -714,6 +836,7 @@ function drawDog(g: G, look: Look, p: Pose, f: FighterState, flash: boolean, tim
   if (look.face === 'curly') curlyHead(g, look, 0, 0, blob, f, flash, wag, holdingBall);
   else if (look.face === 'long') longHead(g, look, 0, 0, blob, f, flash, wag);
   else if (look.face === 'collie') collieHead(g, look, 0, 0, blob, f, flash, wag);
+  else if (look.face === 'cat') catHead(g, look, 0, 0, blob, f, flash);
   else jowlyHead(g, look, 0, 0, blob, f, flash);
   g.restore();
 
@@ -728,6 +851,9 @@ function limbTail(g: G, x1: number, y1: number, x2: number, y2: number, outline:
   }
 }
 
+/** Thrown, but not bothered. */
+const landsOnFeet = (f: FighterState) => f.action === 'knockdown' && f.stun > 0;
+
 /** Lying there hoping to be hit. */
 const isPlayingDead = (f: FighterState) => f.action === 'attack' && !!currentMove(f)?.counter && !f.hasHit;
 
@@ -737,7 +863,7 @@ function eye(g: G, x: number, y: number, r: number, f: FighterState): void {
   if (isPlayingDead(f) && f.frame % 16 < 11) {
     // Eyes shut, with the odd peek.
     g.lineStyle(3, 0x1a1210).lineBetween(x - r, y, x + r, y);
-  } else if (f.action === 'ko' || f.action === 'knockdown') {
+  } else if ((f.action === 'ko' || f.action === 'knockdown') && !landsOnFeet(f)) {
     g.lineStyle(3, 0x1a1210).lineBetween(x - r, y - r, x + r, y + r).lineBetween(x - r, y + r, x + r, y - r);
   } else if (f.action === 'hitstun' || f.action === 'win' || isSitting(f)) {
     g.lineStyle(3, 0x1a1210).beginPath().arc(x, y + 2, r, Math.PI, Math.PI * 2).strokePath();
@@ -818,6 +944,56 @@ function collieHead(g: G, look: Look, x: number, y: number, blob: Blob, f: Fight
     if (f.action === 'win') g.fillStyle(0xf0738a).fillEllipse(x + 22, y + 17, 9, 13);
   }
   ear(x - 8, look.fur);
+}
+
+function catHead(g: G, look: Look, x: number, y: number, blob: Blob, f: FighterState, flash: boolean): void {
+  const r = look.headR;
+  const c = (v: number) => (flash ? 0xffffff : v);
+  const cross = f.action === 'attack' && f.move === 'downSpecial';
+  // Big pointed ears, flat back when cross.
+  const ear = (ex: number, inner: boolean) => {
+    const [tipX, tipY] = cross ? [ex - 16, y - r - 4] : [ex, y - r - 17];
+    const base = y - r * 0.55;
+    g.fillStyle(c(look.outline)).fillTriangle(ex - 13, base, ex + 13, base, tipX, tipY - 5);
+    g.fillStyle(c(look.fur)).fillTriangle(ex - 8.5, base, ex + 8.5, base, tipX, tipY + 2);
+    if (inner) g.fillStyle(c(0xf2a3b5)).fillTriangle(ex - 4, base - 2, ex + 5, base - 2, tipX, tipY + 9);
+  };
+  ear(x + 13, true);
+  blob(x, y, r * 2.15, r * 1.85, look.fur);
+  ear(x - 10, false);
+  if (!flash) {
+    // Tabby markings
+    g.lineStyle(3.5, look.shade);
+    for (const off of [-3, 4, 11]) g.lineBetween(x + off, y - r * 0.88, x + off + (off > 4 ? -1 : 1), y - r * 0.5);
+    g.lineBetween(x - r * 0.95, y + 1, x - r * 0.5, y + 2).lineBetween(x - r * 0.88, y + 8, x - r * 0.45, y + 7);
+  }
+  // Small muzzle: two puffs and a pink nose
+  blob(x + 13, y + 9, 15, 12, look.light);
+  blob(x + 22, y + 8, 13, 12, look.light);
+  if (!flash) {
+    g.fillStyle(look.light).fillEllipse(x + 17, y + 9, 16, 9);
+    g.fillStyle(0xe9738c).fillTriangle(x + 15, y + 2, x + 24, y + 2, x + 19.5, y + 7);
+    g.lineStyle(1.5, 0xffffff).lineBetween(x + 8, y + 8, x - 10, y + 5).lineBetween(x + 8, y + 11, x - 9, y + 13).lineBetween(x + 27, y + 8, x + 41, y + 4).lineBetween(x + 27, y + 11, x + 40, y + 13);
+    if (cross) {
+      g.fillStyle(0x5a1a24).fillEllipse(x + 19, y + 17, 14, 12);
+      g.fillStyle(0xffffff).fillTriangle(x + 14, y + 12, x + 18, y + 12, x + 16, y + 18).fillTriangle(x + 20, y + 12, x + 24, y + 12, x + 22, y + 18);
+    }
+    const shut = (f.action === 'ko' || f.action === 'knockdown') && !landsOnFeet(f);
+    if (shut || f.action === 'hitstun' || f.action === 'win') {
+      eye(g, x + 6, y - 4, 4.5, f);
+      eye(g, x + 22, y - 4, 3.5, f);
+    } else {
+      // Green, slit, and half shut: she's not impressed. Wide and black when hunting.
+      const hunting = f.action === 'attack' && f.move === 'special';
+      for (const [ex, er] of [[x + 6, 6], [x + 22, 4.8]]) {
+        g.fillStyle(0xc6e645).fillCircle(ex, y - 4, er);
+        if (hunting) g.fillStyle(0x14160f).fillCircle(ex + 0.5, y - 4, er * 0.75);
+        else g.fillStyle(0x14160f).fillEllipse(ex + 1, y - 4, 3, er * 1.8);
+        if (!hunting && !cross) g.fillStyle(look.fur).fillRect(ex - er - 1, y - 4 - er - 1, er * 2 + 2, er * 0.95);
+        if (!hunting) g.lineStyle(2.5, look.outline).lineBetween(ex - er, y - 4 - er * 0.3 - (cross ? 3 : 0), ex + er, y - 4 - er * 0.3 + (cross ? (ex > x + 10 ? -3 : 2) : 0));
+      }
+    }
+  }
 }
 
 /** Wrapped round whoever is being drawn, from the feet up. */

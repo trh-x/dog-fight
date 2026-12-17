@@ -2,9 +2,9 @@
 
 The story: the dogs' park is being invaded, first by other animals and then by something that has escaped from the zoo.
 
-These are starting points, not decisions. The user chose the animals (cat and squirrel first, lion and rhino as bosses) and the dog breeds. The moves are suggestions. The `new-fighter` skill covers how to build one.
+These are starting points, not decisions. The user chose the animals (cat and squirrel first, lion and rhino as bosses; the cat is built) and the dog breeds. The moves are suggestions. The `new-fighter` skill covers how to build one.
 
-**Order:** cat, squirrel, ladder mode, rhino, lion. More dogs and humans after that, if wanted.
+**Order:** squirrel, ladder mode, rhino, lion. More dogs and humans after that, if wanted.
 
 **How many:** six playable fighters make 15 pairings to balance, and eight make 28. Stop at about eight and pick the funniest, which probably means not building every dog below. Bosses don't count, because only the CPU plays them.
 
@@ -12,16 +12,7 @@ These are starting points, not decisions. The user chose the animals (cat and sq
 
 ## Park animals
 
-### 1. Cat
-
-Aloof, and punishes mistakes.
-
-- **Nine Lives:** the first knockout each match doesn't count. She gets back up with a sliver of health.
-- **Knock It Off:** casually paws a mug off a ledge at you.
-- **Always lands on her feet:** recovers from throws faster than anyone.
-- **Weakness:** low health, and little damage unless you've made a mistake.
-
-### 2. Squirrel
+### Squirrel
 
 An infuriating pest who's hard to pin down.
 
@@ -31,6 +22,8 @@ An infuriating pest who's hard to pin down.
 - **Weakness:** tiny reach, and one good hit hurts.
 
 He needs the most new machinery, and has the same size problem as the Chihuahua below.
+
+The cat's `punish` bonus and the Dachshund's and Collie's attack heights are worth checking against him early. How tall she crouches turned out to decide two of her match-ups.
 
 ## Ladder mode
 

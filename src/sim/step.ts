@@ -73,6 +73,7 @@ function createFighter(def: string, slot: 0 | 1): FighterState {
     comboTaken: 0,
     prevInput: 0,
     armourUsed: false,
+    spareLifeUsed: false,
     buffered: null,
     bufferedInput: 0,
     bufferTtl: 0,
@@ -295,6 +296,7 @@ function act(s: GameState, i: 0 | 1): void {
         if (back) foe.x = f.x + dir * BACK_THROW_X * U;
         foe.y = 60 * U;
         launch(foe, dir * move.knockback);
+        foe.stun = getDef(foe.def).thrownTicks ?? 0;
         s.hitstop = move.hitstop;
         s.events.push({ type: 'throw', x: foe.x, y: foe.y });
       }
@@ -321,7 +323,8 @@ function act(s: GameState, i: 0 | 1): void {
 
     case 'knockdown':
       if (f.y > 0) f.frame = 0;
-      else if (f.frame >= KNOCKDOWN_TICKS) {
+      else if (f.frame >= (f.stun || KNOCKDOWN_TICKS)) {
+        f.stun = 0;
         f.invuln = WAKEUP_INVULN;
         chooseAction(f, foe);
       }
@@ -362,7 +365,10 @@ function moveProjectiles(s: GameState): void {
     p.x += p.vx;
     p.y += p.vy;
     p.vy -= gravity;
-    if (p.y <= radius) {
+    if (p.y <= radius && def.projectile!.breaks) {
+      p.life = 0;
+      s.events.push({ type: 'smash', x: p.x, y: 0 });
+    } else if (p.y <= radius) {
       p.y = radius;
       p.vy = bounce;
     }
@@ -410,7 +416,22 @@ function endRound(s: GameState, winner: 0 | 1 | null): void {
   s.phaseTicks = 0;
 }
 
+/** Some fighters have a life to spare. Happens before anyone can be declared the winner. */
+function useSpareLives(s: GameState): void {
+  for (const f of s.fighters) {
+    const { spareLife } = getDef(f.def);
+    if (f.health > 0 || !spareLife || f.spareLifeUsed) continue;
+    f.spareLifeUsed = true;
+    f.health = spareLife;
+    f.comboTaken = 0;
+    f.action = 'knockdown'; // Already falling over, so it only has to stop being a K.O.
+    s.hitstop = 24;
+    s.events.push({ type: 'revive', x: f.x, y: f.y });
+  }
+}
+
 function checkRoundOver(s: GameState): void {
+  useSpareLives(s);
   const [a, b] = s.fighters;
   const aOut = a.health <= 0;
   const bOut = b.health <= 0;
@@ -451,7 +472,11 @@ function advancePhase(s: GameState): void {
         s.roundTicks = ROUND_TICKS;
         s.winner = null;
         s.projectiles = [];
-        s.fighters = [createFighter(s.fighters[0].def, 0), createFighter(s.fighters[1].def, 1)];
+        const next = (slot: 0 | 1) => {
+          const { def, spareLifeUsed } = s.fighters[slot];
+          return { ...createFighter(def, slot), spareLifeUsed };
+        };
+        s.fighters = [next(0), next(1)];
       }
     }
   }

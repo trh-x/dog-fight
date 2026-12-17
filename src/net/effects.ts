@@ -16,7 +16,7 @@ interface Entry extends Effect {
 /** An event that moves by no more than this many frames in a replay is the same one. */
 const SAME_WITHIN = 4;
 /** Too big to show and then take back, so these wait until they're certain. */
-const WAITS: GameEvent['type'][] = ['ko'];
+const WAITS: GameEvent['type'][] = ['ko', 'revive'];
 
 const sameKind = (a: GameEvent, b: GameEvent) =>
   a.type === b.type && ('target' in a ? a.target : null) === ('target' in b ? b.target : null);

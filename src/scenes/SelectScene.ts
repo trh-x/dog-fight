@@ -151,7 +151,7 @@ export class SelectScene extends Phaser.Scene {
     }
 
     this.title.setText(
-      this.startIn > 0 ? 'HERE WE GO!' : this.vsCpu && this.locked[0] ? 'CHOOSE YOUR OPPONENT' : this.vsCpu ? 'CHOOSE YOUR DOG' : 'CHOOSE YOUR DOGS',
+      this.startIn > 0 ? 'HERE WE GO!' : this.vsCpu && this.locked[0] ? 'CHOOSE YOUR OPPONENT' : this.vsCpu ? 'CHOOSE YOUR FIGHTER' : 'CHOOSE YOUR FIGHTERS',
     );
     this.level
       .setVisible(this.vsCpu)

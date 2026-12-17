@@ -43,13 +43,14 @@ const KEYS = {
 const rows = Object.entries(moves).map(([move, m]) => {
   const jump = move.startsWith('air');
   const ranged = m.projectile || m.burrow || m.circle || m.drive;
+  const leaps = m.rise && m.advance > 600;
   const hold = m.grab?.hold;
   const end = m.startup + m.active;
   return {
     label: `${move}: ${m.name}`,
     move, jump,
     keys: KEYS[move],
-    gap: ranged ? 260 : jump ? close + 10 : close,
+    gap: ranged ? (m.projectile?.breaks ? 190 : 260) : leaps ? 200 : jump ? close + 10 : close,
     action: hold ? 'throw' : 'attack',
     frames: hold
       ? [0.12, 0.35, 0.6, 0.85].map((t) => Math.round(hold * t)).concat(hold + 6)

@@ -87,6 +87,8 @@ export interface MoveDef {
   drive?: DriveDef;
   /** Runs through the opponent during startup, then turns to strike from the other side. */
   circle?: { speed: number };
+  /** Extra damage if it catches them recovering from an attack or landing. */
+  punish?: number;
 }
 
 export interface DriveDef {
@@ -114,6 +116,8 @@ export interface ProjectileDef {
   bounce: number;
   /** Ticks before it disappears. */
   life: number;
+  /** Smashes when it lands, instead of bouncing. */
+  breaks?: boolean;
 }
 
 export interface Projectile {
@@ -131,7 +135,13 @@ export interface FighterDef {
   name: string;
   /** A few words for the select screen. */
   blurb: string;
+  /** What to say about winning a round unhurt, if not the usual. */
+  praise?: string;
   health: number;
+  /** Once a match, gets back up from a knockout with this much health. */
+  spareLife?: number;
+  /** Ticks spent on the ground after a throw, for those who land on their feet. */
+  thrownTicks?: number;
   /** Speeds in units/tick. */
   walkForward: number;
   walkBack: number;
@@ -191,6 +201,8 @@ export interface FighterState {
   comboTaken: number;
   prevInput: Input;
   armourUsed: boolean;
+  /** The only part of a fighter that carries over between rounds. */
+  spareLifeUsed: boolean;
   buffered: AttackButton | null;
   /** Everything held when the buffered button was pressed, which picks the move. */
   bufferedInput: Input;
@@ -218,7 +230,7 @@ export interface CpuState {
 
 export type GameEvent =
   | { type: 'hit' | 'block' | 'armour'; x: number; y: number; target: 0 | 1; strength: number }
-  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter' | 'penned'; x: number; y: number };
+  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter' | 'penned' | 'punish' | 'smash' | 'revive'; x: number; y: number };
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 

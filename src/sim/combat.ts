@@ -76,6 +76,12 @@ function isBlocking(f: FighterState, dir: 1 | -1, move: MoveDef): boolean {
   return (f.prevInput & (dir === 1 ? Btn.Right : Btn.Left)) !== 0;
 }
 
+/** Finished attacking or landing from a jump, and not yet able to do anything about it. */
+export function isRecovering(f: FighterState): boolean {
+  const m = currentMove(f);
+  return f.action === 'land' || (f.action === 'attack' && !!m && f.frame >= m.startup + m.active);
+}
+
 function canBeGrabbed(f: FighterState): boolean {
   return f.y === 0 && !['hitstun', 'blockstun', 'herded'].includes(f.action);
 }
@@ -174,8 +180,10 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   const a = s.fighters[c.attacker];
   const d = s.fighters[di];
   const { move, dir } = c;
-  if (c.projectile) s.projectiles = s.projectiles.filter((p) => p !== c.projectile);
-  else a.hasHit = true;
+  if (c.projectile) {
+    s.projectiles = s.projectiles.filter((p) => p !== c.projectile);
+    if (move.projectile?.breaks) s.events.push({ type: 'smash', x: c.projectile.x, y: c.projectile.y });
+  } else a.hasHit = true;
 
   // Against a wall the defender can't slide back, so the attacker does instead.
   const room = dir === 1 ? STAGE_WIDTH - d.x : d.x;
@@ -228,7 +236,9 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
     return;
   }
 
-  dealDamage(s, di, move.damage);
+  const caught = move.punish && isRecovering(d);
+  if (caught) s.events.push({ type: 'punish', x: c.x, y: c.y });
+  dealDamage(s, di, move.damage + (caught ? move.punish! : 0));
   if (d.health <= 0 || move.knockdown || d.y > 0) {
     launch(d, dir * Math.floor(move.knockback * 0.7));
   } else if (move.drive) {
