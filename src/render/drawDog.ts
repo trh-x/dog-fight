@@ -650,10 +650,6 @@ export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): v
   g.fillStyle(0xe8483f).fillRoundedRect(-11, -11, 21, 23, 2);
   g.fillStyle(0xffffff).fillEllipse(-0.5, -11, 21, 6);
   g.fillStyle(0x8a5a2e).fillEllipse(-0.5, -10.5, 16, 4);
-  // A bone on the side: it's the dogs' park.
-  g.lineStyle(3.5, 0xffffff).lineBetween(-5, 2, 4, 2);
-  g.fillStyle(0xffffff);
-  for (const [bx, by] of [[-6, 0], [-6, 4], [5, 0], [5, 4]]) g.fillCircle(bx, by, 2.2);
   g.setAlpha(1);
   g.restore();
 }
