@@ -650,6 +650,18 @@ export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): v
   g.fillStyle(0xe8483f).fillRoundedRect(-11, -11, 21, 23, 2);
   g.fillStyle(0xffffff).fillEllipse(-0.5, -11, 21, 6);
   g.fillStyle(0x8a5a2e).fillEllipse(-0.5, -10.5, 16, 4);
+  // Spots, like a mug from someone's kitchen.
+  g.fillStyle(0xffffff);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4 - (row % 2); col++) g.fillCircle(-7.5 + col * 5 + (row % 2) * 2.5, -4.5 + row * 4.5, 1.2);
+  }
+  // The teabag's still in: its string over the rim, and the tag hanging down the side.
+  for (const [w, c] of [[3.2, 0x2a2e37], [1.4, 0xf4eedc]] as const) {
+    g.lineStyle(w, c).beginPath().moveTo(-4, -11).lineTo(-13, -13).lineTo(-16.5, -7).strokePath();
+  }
+  g.fillStyle(0x2a2e37).fillRect(-21, -7, 9, 10);
+  g.fillStyle(0xf4eedc).fillRect(-19.5, -5.5, 6, 7);
+  g.fillStyle(0x4f9a4a).fillRect(-18.5, -3.5, 4, 3);
   g.setAlpha(1);
   g.restore();
 }
