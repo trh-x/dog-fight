@@ -5,7 +5,7 @@ export const bulldog: FighterDef = {
   id: 'bulldog',
   name: 'BULLDOG',
   blurb: 'Slow, strong, grabby',
-  health: 110,
+  health: 105,
   walkForward: 290,
   walkBack: 220,
   dashSpeed: 780,

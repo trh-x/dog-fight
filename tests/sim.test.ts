@@ -365,8 +365,10 @@ describe('rounds', () => {
   it('decides a timeout by share of health left', () => {
     const s = fight('cockapoo', 'bulldog', 300);
     s.roundTicks = 1;
-    s.fighters[0].health = 90; // 90%
-    s.fighters[1].health = 95; // 86%
+    // The bulldog has more health left, but a smaller share of it.
+    s.fighters[0].health = Math.floor(FIGHTERS.cockapoo.health * 0.9);
+    s.fighters[1].health = Math.floor(FIGHTERS.bulldog.health * 0.88);
+    expect(s.fighters[1].health).toBeGreaterThan(s.fighters[0].health);
     expect(step(s, [0, 0]).winner).toBe(0);
   });
 
