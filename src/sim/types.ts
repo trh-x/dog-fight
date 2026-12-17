@@ -83,6 +83,16 @@ export interface MoveDef {
   burrow?: { speed: number };
   /** Doesn't attack. Being struck during the active frames turns the hit back on the attacker instead. */
   counter?: boolean;
+  /** Makes whoever it hits trot away for the hitstun. Only works on someone on the ground. */
+  drive?: DriveDef;
+  /** Runs through the opponent during startup, then turns to strike from the other side. */
+  circle?: { speed: number };
+}
+
+export interface DriveDef {
+  speed: number;
+  /** Extra damage, and a knockdown, for being driven all the way to the edge of the stage. */
+  penDamage: number;
 }
 
 export interface GrabDef {
@@ -149,6 +159,7 @@ export type Action =
   | 'throw'
   | 'grabbed'
   | 'hitstun'
+  | 'herded'
   | 'blockstun'
   | 'knockdown'
   | 'ko'
@@ -174,6 +185,8 @@ export interface FighterState {
   airUsed: boolean;
   stun: number;
   invuln: number;
+  /** Damage waiting at the edge of the stage while being herded. */
+  penDamage: number;
   /** Hits taken in the current combo. */
   comboTaken: number;
   prevInput: Input;
@@ -205,7 +218,7 @@ export interface CpuState {
 
 export type GameEvent =
   | { type: 'hit' | 'block' | 'armour'; x: number; y: number; target: 0 | 1; strength: number }
-  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter'; x: number; y: number };
+  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter' | 'penned'; x: number; y: number };
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 

@@ -10,13 +10,16 @@
    - A mute key that remembers the choice
 3. **Online play, step 2: invite links.** Needs a small server.
 4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
-5. **A fourth dog**, probably the Border Collie: herds opponents and keeps them at a distance, which nobody does yet. It would also be the first real test of the new-fighter skill. The Greyhound (very fast, fragile) is the other one from the original line-up.
+5. **A fifth dog**, if wanted: the Greyhound (very fast, fragile) is the one left from the original line-up.
 6. **Humans.** They need their own renderer, and can have arm grabs to themselves. Best left until the dogs feel right.
 
 ## Judge by playing
 - Do Bull Rush and the Tennis Ball feel fair?
 - Is the window for breaking throws right? It's `BREAK_TICKS` in `src/sim/combat.ts`.
 - Is the Dachshund the one to beat? The aim is gentle rock-paper-scissors, with no match-up beyond 60/40: Cockapoo over Dachshund, Dachshund over Bulldog, Bulldog over Cockapoo. Between CPUs the last two are about 58%, but Cockapoo against Dachshund is even, which leaves the Cockapoo slightly the weakest overall. If that holds up between people, try letting the Tennis Ball interrupt Play Dead instead of bouncing off. Changing anyone's health or damage would shift their other match-up too. The CPU doesn't throw balls at Play Dead on purpose, so teach it to before trusting the balance figures.
+- Is the Border Collie annoying to fight? The Eye (reach, startup and `drive` in `src/fighters/collie.ts`) is the most likely to need tuning. Between CPUs she is even with the Cockapoo and Bulldog, and loses to the Dachshund 42 to 58.
+- Is Come By readable, or does blocking the other way feel unfair? A longer startup is the first thing to try.
+- The Dachshund does best of the four between CPUs, at 50 to 58% in every match-up.
 - Are easy and hard far enough from normal? The numbers are `SKILLS` in `src/sim/cpu.ts`.
 - Does Play Dead stay useful once people know about it? If not, shorten its recovery.
 - Play Dead uses a standing-height hurtbox on purpose, so that high attacks trigger it. If that looks wrong, change the animation, not the box.

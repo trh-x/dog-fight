@@ -1,6 +1,6 @@
 # Dog Fight
 
-A 2D fighting game where the fighters are dogs. Prototype with three dogs (Cockapoo, Bulldog and Dachshund) and placeholder art.
+A 2D fighting game where the fighters are dogs. Prototype with four dogs (Cockapoo, Bulldog, Dachshund and Border Collie) and placeholder art.
 
 ```
 npm install
@@ -26,25 +26,27 @@ Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy
 
 ## Moves
 
-| Input | Cockapoo | Bulldog | Dachshund |
-|---|---|---|---|
-| Light | Paw Jab | Jowl Slap | Nose Boop |
-| Heavy | Walkies Kick | Big Haymaker | Timber! |
-| Down + light | Ankle Nip (low) | Toe Stomp (low) | Ankle Biter (low) |
-| Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) | Trip Hazard (low, knocks down) |
-| Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) | Ear Flap (overhead) |
-| Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) | Sausage Drop (overhead) |
-| Light + heavy together | Chew Toy (throw) | Tug of War (throw) | Blanket Burrito (throw) |
-| Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) | Sausage Slide (throws behind) |
-| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Play Dead (counter: bites back if you hit him, loses to throws) |
-| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) |
-| Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) | Full Stretch (hits jumpers) |
+| Input | Cockapoo | Bulldog | Dachshund | Border Collie |
+|---|---|---|---|---|
+| Light | Paw Jab | Jowl Slap | Nose Boop | Shake Paw |
+| Heavy | Walkies Kick | Big Haymaker | Timber! | High Five |
+| Down + light | Ankle Nip (low) | Toe Stomp (low) | Ankle Biter (low) | Heel Nip (low) |
+| Down + heavy | Tail Sweep (low, knocks down) | Log Roll (low, knocks down) | Trip Hazard (low, knocks down) | Belly Crawl (low, knocks down) |
+| Jump, light | Paw Swat (overhead) | Drop Elbow (overhead) | Ear Flap (overhead) | Hurdle (overhead) |
+| Jump, heavy | Flying Fluff (overhead) | Belly Flop (overhead) | Sausage Drop (overhead) | Dock Dive (overhead) |
+| Light + heavy together | Chew Toy (throw) | Tug of War (throw) | Blanket Burrito (throw) | Round Up (throw) |
+| Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) | Sausage Slide (throws behind) | Tail Spin (throws behind) |
+| Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Play Dead (counter: bites back if you hit him, loses to throws) | The Eye (long-range stare that herds them away; duck or jump it) |
+| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) | Come By (runs round and strikes from behind) |
+| Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) | Full Stretch (hits jumpers) | Backflip (hits jumpers) |
 
 Hold away to block. Lows must be blocked crouching and overheads standing; anything else can be blocked either way.
 
 Throws only work up close and beat blocking. To break one, press throw as you are grabbed. `T` (P1) and `I` (P2) are one-key throws. You can't throw someone who is jumping or stunned, and any strike beats a throw.
 
-Combos: light > heavy > special (Cockapoo), light > heavy > down + special (Cockapoo and Dachshund), down + light > down + heavy (all three).
+The Border Collie's Come By hits from the far side, so hold towards where she started to block it. Anyone she herds into the edge of the stage is penned in: extra damage and a knockdown.
+
+Combos: light > heavy > special (Cockapoo and Border Collie), light > heavy > down + special (Cockapoo and Dachshund), down + light > down + heavy (everyone).
 
 ## How it fits together
 

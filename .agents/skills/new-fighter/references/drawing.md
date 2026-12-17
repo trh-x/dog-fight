@@ -18,7 +18,7 @@ Dogs are circles, ellipses and thick outlined lines. A `Look` gives proportions 
 | Where | What happens |
 |---|---|
 | No entry in `LOOKS` | Drawn as a Cockapoo, with no error |
-| Head choice at the end of `drawDog` | Any face that isn't `curly` or `long` gets the Bulldog's head |
+| Head choice at the end of `drawDog` | Any face that isn't `curly`, `long` or `collie` gets the Bulldog's head |
 | Tail and body in `drawDog` | Same fallback: a stubby tail and a round body |
 | `spinning` in `DogRenderer.draw` | Any `curly` dog's `special` becomes the Cockapoo's whirling ball |
 | `case 'attack'` in `poseFor` | A generic paw swipe, which is fine for simple attacks. The `long` block shows how to override per move |
@@ -34,7 +34,7 @@ The simulation only knows that someone is held for `hold` ticks and then launche
 1. Add a name to `ThrowStyle` and an entry to `THROW_STYLES`.
 2. Pose the thrower in `poseFor` under `case 'throw'`.
 3. Place the victim in `placeVictim` in `src/render/throws.ts`: position, angle, facing, squash and, if needed, a `pose` override. `mouth` is where the thrower's teeth are.
-4. Use `throwerOffset` if the thrower itself moves, as in Sit!
+4. Use `drawOffset` if the thrower itself moves, as in Sit!, or turns round or goes behind the victim, as in Round Up
 5. Put one-off effects (thuds, dust, popup words) in `throwEffects` in `FightScene.ts`, and draw props in `drawEffects`.
 
 Things that make throws work:

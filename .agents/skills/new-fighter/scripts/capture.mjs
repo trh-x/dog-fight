@@ -42,7 +42,7 @@ const KEYS = {
 };
 const rows = Object.entries(moves).map(([move, m]) => {
   const jump = move.startsWith('air');
-  const ranged = m.projectile || m.burrow;
+  const ranged = m.projectile || m.burrow || m.circle || m.drive;
   const hold = m.grab?.hold;
   const end = m.startup + m.active;
   return {

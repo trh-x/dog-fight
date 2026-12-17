@@ -3,10 +3,10 @@ import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
 import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawChicken, drawMound, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
 import { drawPark } from '../render/park';
-import { placeVictim, throwerOffset, type Placement } from '../render/throws';
+import { drawOffset, placeVictim, type Placement } from '../render/throws';
 import { DIG_TICKS, activeHitbox, currentMove, hurtboxes, isUnderground, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
-import { TICKS_PER_SECOND, U, type Difficulty, type GameEvent, type GameState, type MoveId } from '../sim/types';
+import { TICKS_PER_SECOND, U, type Difficulty, type FighterState, type GameEvent, type GameState, type MoveDef, type MoveId } from '../sim/types';
 import type { MatchChoice } from './SelectScene';
 
 export const VIEW_W = 960;
@@ -159,6 +159,8 @@ export class FightScene extends Phaser.Scene {
           m.projectile && 'projectile',
           m.counter && 'counters strikes',
           m.burrow && 'tunnels to them',
+          m.drive && 'herds them away',
+          m.circle && 'runs behind',
           m.armour && 'absorbs a hit',
           m.invuln && 'invincible start',
           m.knockdown && 'knocks down',
@@ -228,6 +230,10 @@ export class FightScene extends Phaser.Scene {
       case 'hit': {
         this.burst(x, y, 6 + e.strength, [0xffd34d, 0xffffff, 0xff8a3d]);
         if (e.strength >= 9) shake(120, e.strength * 0.45);
+        if (this.state.fighters[e.target].action === 'herded') {
+          this.popup.setText('baa?').setPosition(this.state.fighters[e.target].x / U, FLOOR - 165);
+          this.popupMs = 650;
+        }
         const hits = this.state.fighters[e.target].comboTaken;
         if (hits >= 2) {
           const side = e.target === 0 ? 1 : 0;
@@ -250,6 +256,12 @@ export class FightScene extends Phaser.Scene {
       case 'counter':
         this.popup.setText('GOTCHA!').setPosition(x, y - 70);
         this.popupMs = 800;
+        break;
+      case 'penned':
+        this.popup.setText('PENNED IN!').setPosition(Phaser.Math.Clamp(x, 90, VIEW_W - 90), y - 90);
+        this.popupMs = 800;
+        this.burst(x, y, 14, [0xd9c49a, 0xffffff]);
+        shake(150, 6);
         break;
       case 'clash':
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
@@ -341,10 +353,13 @@ export class FightScene extends Phaser.Scene {
       const foe = fighters[1 - i];
       let x = f.x / U;
       let y = FLOOR - f.y / U;
-      const offset = throwerOffset(f);
+      const offset = drawOffset(f);
       x += f.facing * offset.dx;
       y -= offset.height;
       let held: Placement | null = null;
+      // Turned round: on the far side of a lap, or trotting away from a hard stare.
+      if (offset.turned || (f.action === 'herded' && f.vx * f.facing < 0))
+        held = { x, height: 0, rot: null, facing: f.facing === 1 ? -1 : 1 };
       if (currentMove(f)?.burrow && f.frame < DIG_TICKS)
         held = { x, height: 0, rot: null, squash: 1 - (f.frame / DIG_TICKS) * 0.85 }; // Down the hole
       if (f.action === 'grabbed' && foe.action === 'throw') {
@@ -363,7 +378,7 @@ export class FightScene extends Phaser.Scene {
       const { mouth } = this.dogs[i];
       this.mouths[i] = { x: x + (held?.facing ?? f.facing) * mouth.x, y: y - mouth.h * (held?.squash ?? 1) };
       // Whoever is attacking is drawn in front.
-      this.dogLayers[i].setDepth(f.action === 'attack' || f.action === 'throw' ? 2 : 1);
+      this.dogLayers[i].setDepth(offset.behind ? 0.5 : f.action === 'attack' || f.action === 'throw' ? 2 : 1);
     });
   }
 
@@ -413,6 +428,7 @@ export class FightScene extends Phaser.Scene {
           g.beginPath().arc(f.x / U + f.facing * 22, FLOOR - 100, r, angle - 0.65, angle + 0.65).strokePath();
         }
       }
+      if (move.drive && f.frame >= move.startup - 4 && f.frame < move.startup + move.active + 4) this.drawGaze(g, f, move);
       if (move.armour && !f.armourUsed && f.frame < move.startup + move.active) {
         g.lineStyle(4, 0xff5a3d, 0.5 + 0.4 * Math.sin(f.frame * 0.8));
         g.strokeEllipse(f.x / U + f.facing * 12, FLOOR - 52, 150, 120);
@@ -431,6 +447,23 @@ export class FightScene extends Phaser.Scene {
       if (hit) box(hit, 0xff2d2d);
     }
     for (const p of this.state.projectiles) box(projectileBox(this.state, p), 0xff2d2d);
+  }
+
+  /** A hard stare, as long as it reaches. */
+  private drawGaze(g: Phaser.GameObjects.Graphics, f: FighterState, move: MoveDef): void {
+    const live = f.frame >= move.startup && f.frame < move.startup + move.active;
+    const { x, y, w, h } = move.hitbox;
+    const at = (ahead: number) => f.x / U + f.facing * ahead;
+    const mid = FLOOR - y - h / 2;
+    const start = 42;
+    const end = live ? x + w : x + w * 0.4;
+    g.fillStyle(0xffd21f, live ? 0.6 : 0.35);
+    g.fillTriangle(at(start), mid, at(end), mid - h / 2, at(end), mid + h / 2);
+    g.lineStyle(3.5, 0x8a4b00, live ? 0.85 : 0.4);
+    for (let d = start + 26 + ((f.frame * 7) % 34); d < end - 4; d += 34) {
+      const r = (h / 2) * ((d - start) / (x + w - start));
+      g.lineBetween(at(d - r * 0.5), mid - r, at(d), mid).lineBetween(at(d), mid, at(d - r * 0.5), mid + r);
+    }
   }
 
   private drawHud(dt: number): void {

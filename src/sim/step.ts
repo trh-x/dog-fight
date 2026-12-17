@@ -3,6 +3,7 @@ import { cpuInput } from './cpu';
 import {
   STAGE_WIDTH,
   checkThrowBreak,
+  isCircling,
   isUnderground,
   dealDamage,
   launch,
@@ -39,6 +40,8 @@ const THROW_RECOVERY = 18;
 const CHORD_TICKS = 4;
 /** A burrower commits to where it will surface this long beforehand, so it can be dodged. */
 const BURROW_LOCK_TICKS = 10;
+/** A circling fighter stops and turns round this long before striking. */
+const CIRCLE_TURN_TICKS = 3;
 /** Where a back throw lets go, in pixels behind the thrower. */
 export const BACK_THROW_X = 55;
 
@@ -66,6 +69,7 @@ function createFighter(def: string, slot: 0 | 1): FighterState {
     airUsed: false,
     stun: 0,
     invuln: 0,
+    penDamage: 0,
     comboTaken: 0,
     prevInput: 0,
     armourUsed: false,
@@ -267,6 +271,14 @@ function act(s: GameState, i: 0 | 1): void {
         const locked = f.frame >= move.startup - BURROW_LOCK_TICKS;
         f.vx = locked ? 0 : Math.max(-speed, Math.min(speed, distance));
       }
+      if (move.circle && isCircling(f)) {
+        // Run until just past them. If they're out of reach, strike from this side instead.
+        const past = (f.x - foe.x) * f.facing;
+        const clear = (def.halfWidth + getDef(foe.def).halfWidth + 4) * U;
+        const turning = f.frame >= move.startup - CIRCLE_TURN_TICKS;
+        f.vx = turning ? 0 : f.facing * Math.min(move.circle.speed, Math.max(0, clear - past));
+        if (f.frame === move.startup - CIRCLE_TURN_TICKS && past > 0) f.facing = f.facing === 1 ? -1 : 1;
+      }
       if (f.frame >= move.startup + move.active + move.recovery) {
         if (airborne) setAction(f, 'jump');
         else chooseAction(f, foe);
@@ -294,6 +306,18 @@ function act(s: GameState, i: 0 | 1): void {
     case 'blockstun':
       if (--f.stun <= 0) chooseAction(f, foe);
       break;
+
+    case 'herded': {
+      const half = def.halfWidth * U;
+      const dir = f.vx > 0 ? 1 : -1;
+      if (dir === 1 ? f.x >= STAGE_WIDTH - half : f.x <= half) {
+        if (s.phase === 'fight') dealDamage(s, i, f.penDamage);
+        launch(f, -dir * 200);
+        s.hitstop = 10;
+        s.events.push({ type: 'penned', x: f.x, y: 70 * U });
+      } else if (--f.stun <= 0) chooseAction(f, foe);
+      break;
+    }
 
     case 'knockdown':
       if (f.y > 0) f.frame = 0;
@@ -358,7 +382,7 @@ function separate(s: GameState): void {
   clampToStage(b);
   const passThrough = ['knockdown', 'ko', 'grabbed'];
   if (passThrough.includes(a.action) || passThrough.includes(b.action)) return;
-  if (isUnderground(a) || isUnderground(b)) return;
+  if (isUnderground(a) || isUnderground(b) || isCircling(a) || isCircling(b)) return;
   if (Math.abs(a.y - b.y) > 90 * U) return;
   const minGap = (getDef(a.def).halfWidth + getDef(b.def).halfWidth) * U;
   const overlap = minGap - Math.abs(b.x - a.x);

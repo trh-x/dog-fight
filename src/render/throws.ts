@@ -1,7 +1,10 @@
-import { currentMove } from '../sim/combat';
+import { currentMove, isCircling } from '../sim/combat';
 import { BACK_THROW_X } from '../sim/step';
 import { U, type FighterState } from '../sim/types';
-import { BURRITO, DIG_PULL_FRAME, SLIDE_START, SIT, SLAM, bonkForce, scruffOffset, shakeSwing, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
+import { BURRITO, DIG_PULL_FRAME, ROUND_UP, SLIDE_START, SIT, SLAM, bonkForce, scruffOffset, shakeSwing, tailSpinAngle, throwStyle, tugSwing, type Point, type Pose } from './drawDog';
+
+/** How far ahead the victim of a round up stands. */
+const ROUND_UP_X = 72;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -19,8 +22,29 @@ export interface Placement {
   pose?: Partial<Pose>;
 }
 
-/** How far to draw a thrower from where the simulation has it. `dx` is forwards. */
-export function throwerOffset(f: FighterState): { dx: number; height: number } {
+export interface Offset {
+  /** Forwards, in pixels. */
+  dx: number;
+  height: number;
+  /** Turned round from the way the simulation has them. */
+  turned?: boolean;
+  /** On the far side of the other dog. */
+  behind?: boolean;
+}
+
+/** How far to draw a fighter from where the simulation has it, for throws and for running round people. */
+export function drawOffset(f: FighterState): Offset {
+  if (isCircling(f)) return { dx: 0, height: 10, behind: true };
+  if (f.action === 'throw' && throwStyle(f) === 'roundUp' && f.frame >= ROUND_UP.start && f.frame < ROUND_UP.stop) {
+    // Laps round the victim, starting and ending where the simulation has them.
+    const a = ((f.frame - ROUND_UP.start) / (ROUND_UP.stop - ROUND_UP.start)) * ROUND_UP.laps * Math.PI * 2;
+    const far = Math.sin(a);
+    return { dx: ROUND_UP_X - Math.cos(a) * ROUND_UP_X, height: far * 12, turned: far < 0, behind: far > 0 };
+  }
+  if (f.action === 'throw' && throwStyle(f) === 'tailSpin') {
+    const a = tailSpinAngle(f.frame, currentMove(f)!.grab!.hold);
+    return { dx: 0, height: 0, turned: Math.cos(a) < 0, behind: Math.sin(a) > 0 };
+  }
   if (f.action !== 'throw' || throwStyle(f) !== 'sit' || f.frame < SIT.hop) return { dx: 0, height: 0 };
   const { hold } = currentMove(f)!.grab!;
   const back = -42;
@@ -115,6 +139,34 @@ export function placeVictim(thrower: FighterState, victim: FighterState, mouth: 
         height: Math.min(1, u * 4) * (34 + (u > 0.8 ? (u - 0.8) * 130 : Math.sin(u * 9) * 4)),
         rot: -0.15 - Math.min(1, u * 4) * 0.5,
         pose: u > 0 ? { handFX: 14, handFY: 120, handBX: -14, handBY: 118, footFX: 46, footFY: 22, footBX: 36, footBY: 14 } : undefined,
+      };
+    }
+    case 'roundUp': {
+      // Turning to keep an eye on the dog running round them, and getting dizzy.
+      const dizzy = Math.min(1, Math.max(0, (thrower.frame - ROUND_UP.start) / (ROUND_UP.stop - ROUND_UP.start)));
+      const a = dizzy * ROUND_UP.laps * Math.PI * 2;
+      const shoved = Math.max(0, (thrower.frame - ROUND_UP.stop) / (hold - ROUND_UP.stop));
+      return {
+        x: lerp(lerp(vx, tx + ahead * ROUND_UP_X, Math.min(1, thrower.frame / 8)), vx, shoved),
+        height: shoved * 55,
+        rot: Math.sin(a * 1.5) * 0.28 * dizzy - shoved * 0.7,
+        facing: Math.cos(a - 0.5) > 0 ? (ahead === 1 ? -1 : 1) : ahead,
+        pose: { lean: 0, headX: 0, handFX: 30, handFY: 62, handBX: -28, handBY: 58, footFX: 14, footFY: 0, footBX: -14, footBY: 0 },
+      };
+    }
+    case 'tailSpin': {
+      // Stretched out flat, head outwards, foreshortened as they come round.
+      const a = tailSpinAngle(thrower.frame, hold);
+      const across = Math.cos(a);
+      const grip = Math.min(1, thrower.frame / 8);
+      const end = Math.max(0, t - 0.85) / 0.15;
+      return {
+        x: lerp(lerp(vx, tx + across * ahead * 92, grip), tx - ahead * BACK_THROW_X, end),
+        height: grip * 38 + end * 20 - Math.sin(a) * 14 * grip,
+        rot: 1.45 * grip,
+        facing: across >= 0 ? ahead : ahead === 1 ? -1 : 1,
+        stretch: Math.max(0.35, Math.abs(across)),
+        pose: { lean: 0, headX: 0, headRot: -1.1, handFX: 8, handFY: 100, handBX: -6, handBY: 98, footFX: 10, footFY: 6, footBX: -10, footBY: 0 },
       };
     }
     case 'overhead': {

@@ -44,6 +44,12 @@ export function hurtboxes(f: FighterState): WorldBox[] {
   return boxes.map((b) => toWorld(f, b));
 }
 
+/** Running round the opponent, so the two can pass through each other. */
+export function isCircling(f: FighterState): boolean {
+  const m = currentMove(f);
+  return f.action === 'attack' && !!m?.circle && f.frame < m.startup;
+}
+
 /** The live hitbox, or null outside active frames. */
 export function activeHitbox(f: FighterState): WorldBox | null {
   const m = currentMove(f);
@@ -71,7 +77,7 @@ function isBlocking(f: FighterState, dir: 1 | -1, move: MoveDef): boolean {
 }
 
 function canBeGrabbed(f: FighterState): boolean {
-  return f.y === 0 && f.action !== 'hitstun' && f.action !== 'blockstun';
+  return f.y === 0 && !['hitstun', 'blockstun', 'herded'].includes(f.action);
 }
 
 export function setAction(f: FighterState, action: FighterState['action']): void {
@@ -99,6 +105,7 @@ function findContact(s: GameState, i: 0 | 1): Contact | null {
   const box = activeHitbox(a);
   if (!move || !box || a.hasHit) return null;
   if (move.grab && !canBeGrabbed(d)) return null;
+  if (move.drive && d.y > 0) return null;
   for (const h of hurtboxes(d)) {
     if (overlaps(box, h)) {
       const dir = d.x === a.x ? a.facing : d.x > a.x ? 1 : -1;
@@ -185,8 +192,8 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
     s.events.push({ type: 'block', x: c.x, y: c.y, target: di, strength: move.hitstop });
     return;
   }
-  if (countering && c.projectile) {
-    // Thrown things just bounce off.
+  if (countering && (c.projectile || move.drive)) {
+    // Thrown things just bounce off, and there's no herding the dead.
     s.events.push({ type: 'block', x: c.x, y: c.y, target: di, strength: move.hitstop });
     return;
   }
@@ -224,6 +231,12 @@ function applyStrike(s: GameState, c: Contact, blocked: boolean): void {
   dealDamage(s, di, move.damage);
   if (d.health <= 0 || move.knockdown || d.y > 0) {
     launch(d, dir * Math.floor(move.knockback * 0.7));
+  } else if (move.drive) {
+    setAction(d, 'herded');
+    d.stun = move.hitstun;
+    d.vx = dir * move.drive.speed;
+    d.push = 0;
+    d.penDamage = move.drive.penDamage;
   } else {
     setAction(d, 'hitstun');
     d.stun = move.hitstun;

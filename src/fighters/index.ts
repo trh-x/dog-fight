@@ -1,10 +1,11 @@
 import type { FighterDef } from '../sim/types';
 import { bulldog } from './bulldog';
 import { cockapoo } from './cockapoo';
+import { collie } from './collie';
 import { dachshund } from './dachshund';
 
 /** Every playable fighter. Add new ones here. */
-export const FIGHTERS: Record<string, FighterDef> = { cockapoo, bulldog, dachshund };
+export const FIGHTERS: Record<string, FighterDef> = { cockapoo, bulldog, dachshund, collie };
 
 export function getDef(id: string): FighterDef {
   const def = FIGHTERS[id];

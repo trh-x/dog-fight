@@ -495,6 +495,105 @@ describe('burrow', () => {
   });
 });
 
+describe('herding', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+  const { special } = FIGHTERS.collie.moves;
+  const stare = tap(Btn.Special);
+
+  it('makes them trot away, unable to act, without leaving time for a free hit', () => {
+    for (const foe of IDS) {
+      const hit = run(fight('collie', foe, 180), special.startup + special.hitstop + 2, stare);
+      expect(types(hit.events), foe).toEqual(['hit']);
+      expect(hit.s.fighters[1].action).toBe('herded');
+      const before = hit.s.fighters[1].x;
+      const { s, events } = run(hit.s, special.hitstun - 4, 0, Btn.Light);
+      expect(s.fighters[1].action).toBe('herded');
+      expect(s.fighters[1].x - before).toBeGreaterThan(100 * U);
+      expect(events).toEqual([]);
+      // She is free by now, but only just.
+      expect(special.hitstun - special.active - special.recovery).toBeLessThan(FIGHTERS.collie.moves.light.startup);
+    }
+  });
+
+  it('can be ducked, jumped or blocked', () => {
+    for (const foe of IDS) {
+      expect(types(run(fight('collie', foe, 180), 50, stare, Btn.Down).events), foe).toEqual([]);
+      expect(types(run(fight('collie', foe, 180), 50, stare, Btn.Right).events), foe).toEqual(['block']);
+    }
+    const jumping = run(fight('collie', 'cockapoo', 180), 3, 0, Btn.Up).s;
+    expect(types(run(jumping, 24, stare).events)).toEqual([]);
+  });
+
+  it('pens them in at either edge for extra damage and a knockdown', () => {
+    for (const side of [0, 1] as const) {
+      const start = fight('collie', 'bulldog');
+      start.fighters[1].x = (side ? 900 : 60) * U;
+      start.fighters[0].x = (side ? 700 : 260) * U;
+      start.fighters[0].facing = side ? 1 : -1;
+      const { s, events } = run(start, 45, stare);
+      expect(types(events)).toEqual(['hit', 'penned']);
+      expect(s.fighters[1].action).toBe('knockdown');
+      const pen = Math.floor(special.drive!.penDamage * 0.9);
+      expect(s.fighters[1].health).toBe(FIGHTERS.bulldog.health - special.damage - pen);
+    }
+  });
+
+  it('ends the round if being penned in finishes them', () => {
+    const start = fight('collie', 'bulldog', 180);
+    start.fighters[0].x = 700 * U;
+    start.fighters[1].x = 900 * U;
+    start.fighters[1].health = special.damage + 1;
+    const { s, events } = run(start, 60, stare);
+    expect(types(events)).toEqual(['hit', 'penned', 'ko']);
+    expect(s.winner).toBe(0);
+  });
+
+  it('is lost on a dog playing dead', () => {
+    const { s, events } = run(fight('collie', 'dachshund', 180), 40, (t) => (t === 4 ? Btn.Special : 0), Btn.Special);
+    expect(types(events)).toEqual(['block']);
+    expect(s.fighters.map((f) => f.health)).toEqual([FIGHTERS.collie.health, FIGHTERS.dachshund.health]);
+  });
+});
+
+describe('circling', () => {
+  const types = (events: { type: string }[]) => events.map((e) => e.type);
+  const comeBy = tap(Btn.Left | Btn.Special);
+
+  it('strikes from behind, so it must be blocked the other way', () => {
+    for (const foe of IDS) {
+      for (const gap of [75, 200]) {
+        const { s, events } = run(fight('collie', foe, gap), 45, comeBy);
+        expect(types(events), `${foe} ${gap}`).toEqual(['hit']);
+        expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
+        // Holding left is towards her at first, and away once she's behind.
+        const late = run(fight('collie', foe, gap), 25, comeBy).s;
+        expect(types(run(late, 20, 0, Btn.Left).events), `${foe} ${gap}`).toEqual(['block']);
+        expect(types(run(late, 20, 0, Btn.Right).events), `${foe} ${gap}`).toEqual(['hit']);
+      }
+    }
+  });
+
+  it('can be stopped on the way past', () => {
+    const { events } = run(fight('collie', 'bulldog', 160), 30, comeBy, Btn.Down | Btn.Light);
+    expect(events.some((e) => e.type === 'hit' && e.target === 0)).toBe(true);
+  });
+
+  it('keeps everyone on stage and apart in the corner', () => {
+    for (const foe of IDS) {
+      const start = fight('collie', foe);
+      start.fighters[1].x = STAGE_WIDTH - FIGHTERS[foe].halfWidth * U;
+      start.fighters[0].x = start.fighters[1].x - 100 * U;
+      const { s } = run(start, 120, comeBy);
+      const [a, b] = s.fighters;
+      for (const f of [a, b]) {
+        expect(f.x).toBeGreaterThanOrEqual(FIGHTERS[f.def].halfWidth * U);
+        expect(f.x).toBeLessThanOrEqual(STAGE_WIDTH - FIGHTERS[f.def].halfWidth * U);
+      }
+      expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual((FIGHTERS.collie.halfWidth + FIGHTERS[foe].halfWidth) * U - 2);
+    }
+  });
+});
+
 describe('CPU', () => {
   it.each(PAIRS.filter(([a, b]) => a < b))('%s vs %s always finishes, and either can win', (a, b) => {
     const wins = [0, 0];

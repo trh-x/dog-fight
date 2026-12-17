@@ -1,0 +1,106 @@
+import type { FighterDef } from '../sim/types';
+
+/** Herds people. Keeps them at a distance, then drives them into the pen at the edge of the stage. */
+export const collie: FighterDef = {
+  id: 'collie',
+  name: 'BORDER COLLIE',
+  blurb: 'Keeps you in your place',
+  health: 100,
+  walkForward: 410,
+  walkBack: 340,
+  dashSpeed: 1000,
+  dashTicks: 15,
+  jumpSpeed: 1580,
+  jumpDrift: 430,
+  gravity: 74,
+  halfWidth: 28,
+  hurtboxes: {
+    stand: [{ x: -28, y: 0, w: 56, h: 130 }],
+    crouch: [{ x: -34, y: 0, w: 70, h: 66 }],
+    air: [{ x: -28, y: 10, w: 56, h: 105 }],
+  },
+  moves: {
+    light: {
+      name: 'Shake Paw',
+      startup: 5, active: 3, recovery: 9,
+      damage: 4, hitstun: 13, blockstun: 9, knockback: 340, hitstop: 5,
+      hitbox: { x: 15, y: 70, w: 70, h: 24 },
+      cancels: ['heavy'],
+    },
+    heavy: {
+      name: 'High Five',
+      startup: 10, active: 4, recovery: 19,
+      damage: 9, hitstun: 20, blockstun: 14, knockback: 600, hitstop: 9,
+      hitbox: { x: 15, y: 68, w: 94, h: 42 },
+      advance: 180,
+      cancels: ['special'],
+    },
+    crouchLight: {
+      name: 'Heel Nip',
+      startup: 5, active: 3, recovery: 9,
+      damage: 3, hitstun: 13, blockstun: 9, knockback: 260, hitstop: 5,
+      hitbox: { x: 15, y: 4, w: 66, h: 26 },
+      height: 'low', crouching: true,
+      cancels: ['crouchHeavy'],
+    },
+    crouchHeavy: {
+      name: 'Belly Crawl',
+      startup: 10, active: 6, recovery: 22,
+      damage: 8, hitstun: 20, blockstun: 12, knockback: 480, hitstop: 8,
+      hitbox: { x: 10, y: 0, w: 80, h: 34 },
+      advance: 380,
+      height: 'low', crouching: true, knockdown: true,
+    },
+    special: {
+      name: 'The Eye',
+      startup: 17, active: 6, recovery: 27,
+      damage: 6, hitstun: 36, blockstun: 14, knockback: 300, hitstop: 8,
+      // Above every crouching hurtbox, so ducking breaks eye contact.
+      hitbox: { x: 20, y: 94, w: 235, h: 28 },
+      drive: { speed: 520, penDamage: 10 },
+    },
+    backSpecial: {
+      name: 'Come By',
+      startup: 28, active: 5, recovery: 24,
+      damage: 12, hitstun: 22, blockstun: 14, knockback: 700, hitstop: 10,
+      hitbox: { x: 5, y: 10, w: 72, h: 80 },
+      duckTicks: 25, // Running on all fours.
+      circle: { speed: 1150 }, knockdown: true,
+    },
+    downSpecial: {
+      name: 'Backflip',
+      startup: 5, active: 12, recovery: 45,
+      damage: 9, hitstun: 24, blockstun: 14, knockback: 560, hitstop: 9,
+      hitbox: { x: -15, y: 45, w: 80, h: 95 },
+      advance: -300, rise: 1300, invuln: 6, landing: 16, knockdown: true,
+    },
+    throw: {
+      name: 'Round Up',
+      startup: 5, active: 2, recovery: 24,
+      damage: 10, hitstun: 0, blockstun: 0, knockback: 1000, hitstop: 8,
+      hitbox: { x: 0, y: 20, w: 56, h: 80 },
+      grab: { hold: 42, breakable: true },
+    },
+    backThrow: {
+      name: 'Tail Spin',
+      startup: 5, active: 2, recovery: 24,
+      damage: 10, hitstun: 0, blockstun: 0, knockback: 850, hitstop: 8,
+      hitbox: { x: 0, y: 20, w: 56, h: 80 },
+      grab: { hold: 38, breakable: true, back: true },
+    },
+    airLight: {
+      name: 'Hurdle',
+      startup: 4, active: 10, recovery: 8,
+      damage: 5, hitstun: 16, blockstun: 11, knockback: 320, hitstop: 5,
+      hitbox: { x: 5, y: 15, w: 64, h: 42 },
+      height: 'overhead',
+    },
+    airHeavy: {
+      name: 'Dock Dive',
+      startup: 6, active: 12, recovery: 10,
+      damage: 8, hitstun: 19, blockstun: 13, knockback: 400, hitstop: 8,
+      hitbox: { x: -5, y: -5, w: 76, h: 50 },
+      height: 'overhead',
+    },
+  },
+};

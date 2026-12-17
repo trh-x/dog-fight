@@ -67,15 +67,17 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
 
   // React to an incoming attack, after a human-ish delay. Below hard, a string of attacks with no
   // gap only gets one reaction, which is what makes pressing an advantage work.
+  const foeMove = foe.action === 'attack' ? getDef(foe.def).moves[foe.move!] : null;
+  const threat = foeMove?.drive ? 200 : 110;
   const incoming = s.projectiles.some((p) => p.owner !== i && Math.abs(p.x - me.x) < 130 * U);
   const newAttack = skill.readsStrings && foe.action === 'attack' && foe.frame === 0;
   if ((foe.action !== 'attack' || newAttack) && !incoming) c.reacted = false;
-  else if (!c.reacted && (incoming || (foe.frame >= skill.delay && gap < 110))) {
+  else if (!c.reacted && (incoming || (foe.frame >= skill.delay && gap < threat))) {
     c.reacted = true;
     const r = roll(c);
     if (r < skill.block) {
       // Usually guesses the right height.
-      const low = foe.action === 'attack' && getDef(foe.def).moves[foe.move!].height === 'low';
+      const low = foeMove?.height === 'low';
       c.hold = low === r < skill.blockRight ? 'crouchBack' : 'back';
       c.timer = 22;
     } else if (r < skill.block + 10) {
@@ -101,6 +103,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     } else if (gap > 130) {
       c.hold = r < 66 ? 'forward' : r < 78 ? 'jump' : 'none';
       if (r >= 86) attack = 'backSpecial';
+      if (special.drive && gap < 195 && r >= 62 && r < 86) attack = 'special';
     } else if (gap > 45) {
       if (r < 40) c.hold = 'forward';
       else if (r < 55) c.hold = 'back';
@@ -108,7 +111,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
       else if (r < 82) {
         c.hold = 'none';
         attack = r < 70 ? 'backSpecial' : r < 76 ? 'crouchHeavy' : 'heavy';
-      } else if (!special.grab && !special.counter && r < 92) {
+      } else if (!special.grab && !special.counter && r < 92 && !(special.drive && gap < 80)) {
         c.hold = 'none';
         attack = 'special';
       } else c.hold = 'none';
@@ -118,7 +121,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
       else if (r >= 46 && r < 60) attack = 'crouchLight';
       else if (r >= 60 && r < 68) attack = 'heavy';
       else if (r >= 68 && r < 76) attack = 'crouchHeavy';
-      else if (r >= 76 && r < 88) attack = 'special';
+      else if (r >= 76 && r < 88) attack = special.drive ? 'throw' : 'special'; // No use staring at someone this close.
       else if (r >= 88 && r < 94) attack = 'throw';
       else if (r >= 94) attack = 'backThrow';
     }

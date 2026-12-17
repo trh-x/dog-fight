@@ -42,7 +42,7 @@ Two rules about numbers:
 
 Names over about 16 characters collide with the notes in the move list.
 
-**Look for an existing option before adding a mechanic:** `advance`, `armour`, `invuln`, `rise`, `projectile`, `burrow`, `counter`, `duckTicks`. If you do need a new one, add it to `MoveDef` as a general option rather than testing for a fighter's id in `src/sim/`, then:
+**Look for an existing option before adding a mechanic:** `advance`, `armour`, `invuln`, `rise`, `projectile`, `burrow`, `counter`, `drive`, `circle`, `duckTicks`. If you do need a new one, add it to `MoveDef` as a general option rather than testing for a fighter's id in `src/sim/`, then:
 
 - implement it in `step.ts` or `combat.ts`, with no Phaser, clock or `Math.random`
 - teach `cpu.ts` when to use it, or the CPU will waste it and the balance figures will mislead you
