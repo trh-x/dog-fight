@@ -646,12 +646,24 @@ export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): v
   if (alpha < 1) g.setAlpha(alpha);
   g.lineStyle(8, 0x2a2e37).strokeCircle(12, 0, 7);
   g.lineStyle(4, 0xe8483f).strokeCircle(12, 0, 7);
-  g.fillStyle(0x2a2e37).fillRoundedRect(-14, -14, 27, 29, 4);
-  g.fillStyle(0xe8483f).fillRoundedRect(-11, -11, 21, 23, 2);
+  // Everything round the mug curves like the rim, so it looks like a cylinder rather than a flat card.
+  // Points along the front of the mug from x0 to x1, where a curve of the given sag meets the sides at y.
+  const curve = (x0: number, x1: number, y: number, half: number, sag: number) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const px = x0 + (x1 - x0) * i / 8;
+      const t = (px + 0.5) / half;
+      return { x: px, y: y + sag * Math.sqrt(Math.max(0, 1 - t * t)) };
+    }) as Phaser.Math.Vector2[];
+  const body = (half: number, top: number, bottom: number, sag: number) =>
+    [{ x: -0.5 - half, y: top }, { x: -0.5 + half, y: top }, ...curve(-0.5 + half, -0.5 - half, bottom, half, sag)] as Phaser.Math.Vector2[];
+  g.fillStyle(0x2a2e37).fillPoints(body(13.5, -14, 11, 4), true);
+  g.fillStyle(0xe8483f).fillPoints(body(10.5, -11, 9, 3), true);
   g.fillStyle(0xffffff).fillEllipse(-0.5, -11, 21, 6);
   g.fillStyle(0x8a5a2e).fillEllipse(-0.5, -10.5, 16, 4);
-  // A band round the middle: one bold shape stays calm while the mug spins.
-  g.fillStyle(0xffffff).fillRect(-11, 0, 21, 4.5);
+  // Shade down the far side.
+  g.fillStyle(0xc23a33).fillPoints([{ x: 5, y: -9 }, { x: 10, y: -9 }, ...curve(10, 5, 9, 10.5, 3)] as Phaser.Math.Vector2[], true);
+  // A band round the middle. One bold shape stays calm while the mug spins.
+  g.fillStyle(0xffffff).fillPoints([...curve(-11, 10, -1, 10.5, 3), ...curve(10, -11, 3.5, 10.5, 3)], true);
   // The teabag's still in: its string over the rim, and the tag hanging down the side.
   for (const [w, c] of [[3.2, 0x2a2e37], [1.4, 0xf4eedc]] as const) {
     g.lineStyle(w, c).beginPath().moveTo(-4, -11).lineTo(-13, -13).lineTo(-16.5, -7).strokePath();
