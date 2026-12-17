@@ -91,16 +91,17 @@ export const tailSpinAngle = (frame: number, hold: number) =>
 /** Beats of the belly trap: roll over and look sweet, then all four feet at once. */
 export const BELLY_TRAP = { rolled: 9, snap: 19 };
 /**
- * Knock It Off, one frame at a time: the mug appears on the fence, gets two taps, and teeters on the edge
- * while she considers it. The last push is the move's startup, when the simulation lets it go.
+ * Knock It Off: the mug appears on the fence, she slides it slowly to the edge, and it starts to tip
+ * while she considers it. The move's startup is the last push, when the simulation lets it go.
  */
-export const KNOCK = { appear: 4, taps: [5, 9], teeter: 11 };
+export const KNOCK = { appear: 4, push: [4, 15], teeter: 11 };
 /** How far ahead of her the mug is on the fence, and how far it's tipped, before it falls. */
 export function mugOnFence(frame: number): { ahead: number; tilt: number } {
-  const taps = KNOCK.taps.filter((t) => frame >= t).length;
-  const ahead = 52 + taps * 5 + (frame >= KNOCK.teeter ? 5 : 0);
-  const tilt = frame >= KNOCK.teeter ? 0.22 + Math.sin(frame * 1.9) * 0.14 : KNOCK.taps.includes(frame) ? 0.12 : 0;
-  return { ahead, tilt };
+  const [from, to] = KNOCK.push;
+  const t = Math.min(1, Math.max(0, (frame - from) / (to - from)));
+  const ahead = 52 + (t * t * (3 - 2 * t)) * 15; // Eased, so it doesn't jerk at either end.
+  const tipping = Math.max(0, (frame - KNOCK.teeter) / (to - KNOCK.teeter));
+  return { ahead, tilt: tipping * 0.3 + tipping * Math.sin(frame * 1.2) * 0.06 };
 }
 export const MUG_SIZE = 1.3;
 /** Beats of the scratching post: when the claws start, and when she hops over. */
@@ -233,11 +234,10 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         } else set({ rot: 1.15, headRot: -1.0, stretch: 10, handFX: 6, handFY: s + 46, handBX: -4, handBY: s + 40, footFX: -6, footFY: -14, footBX: -14, footBY: -18 });
         return true;
       case 'backSpecial':
-        // Up on her toes, one paw on the fence, giving it little pats. Then the push, and back down.
+        // Up on her toes, one paw on the mug, sliding it along. Then the push, and back down.
         if (f.frame < m.startup) {
           const { ahead } = mugOnFence(f.frame);
-          const pat = KNOCK.taps.includes(f.frame) || f.frame === m.startup - 1 ? 8 : 0;
-          set({ stretch: 10, lean: 4, headX: 2, headY: 2, handFX: ahead - 16 + pat, handFY: 120, handBX: 12, handBY: s - 14 });
+          set({ stretch: 10, lean: 4, headX: 2, headY: 2, handFX: ahead - 14, handFY: 120, handBX: 12, handBY: s - 14 });
         } else if (f.frame < m.startup + 6) set({ stretch: 10, lean: 10, headX: 4, handFX: 76, handFY: 116, handBX: 12, handBY: s - 14 });
         return true;
       case 'downSpecial':
