@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { playAcrossWindows } from './net/localWindows';
 import { SelectScene } from './scenes/SelectScene';
 import { FightScene, VIEW_H, VIEW_W } from './scenes/FightScene';
 
@@ -14,4 +15,14 @@ const game = new Phaser.Game({
 });
 
 // Handy for poking at state from the browser console.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) {
+  Object.assign(window, { game });
+  const params = new URLSearchParams(location.search);
+  if (params.has('net'))
+    game.events.once('ready', () =>
+      playAcrossWindows(params, (online) => {
+        game.scene.stop('select');
+        game.scene.start('fight', { online });
+      }),
+    );
+}

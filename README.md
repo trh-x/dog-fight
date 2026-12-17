@@ -50,7 +50,8 @@ Combos: light > heavy > special (Cockapoo and Border Collie), light > heavy > do
 
 ## How it fits together
 
-- `src/sim/`: the whole game as a pure function, `step(state, inputs)`. 60 ticks a second, integers only, no Phaser, no clock, no `Math.random`. Keep it that way: it makes fights testable and leaves room for rollback netcode.
+- `src/sim/`: the whole game as a pure function, `step(state, inputs)`. 60 ticks a second, integers only, no Phaser, no clock, no `Math.random`. Keep it that way: it makes fights testable and lets online play rewind and replay them.
+- `src/net/`: rollback for online play, with no real network yet. See [docs/online-play.md](docs/online-play.md).
 - `src/fighters/`: one data file per fighter.
 - `src/scenes/`, `src/render/`: draw the state. They never change it.
 

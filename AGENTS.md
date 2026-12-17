@@ -4,7 +4,8 @@ A 2D fighting game where the fighters are dogs, with humans to come. See [README
 
 ## Code
 
-- `src/sim/` is a pure, deterministic function of state and inputs: integers only, and no Phaser, clock or `Math.random`. That's what makes fights testable and leaves room for online play.
+- `src/sim/` is a pure, deterministic function of state and inputs: integers only, and no Phaser, clock or `Math.random`. That's what makes fights testable and lets online play rewind and replay them.
+- Online, a tick can be replayed or turn out never to have happened. Start effects (and sounds) from `onEvent` in `FightScene`, and stop them in `cancelEffect`.
 - `src/scenes/` and `src/render/` draw the state and never change it.
 - Fighters are data. Give a new mechanic its own option in `MoveDef` rather than checking for a fighter's id in the simulation.
 

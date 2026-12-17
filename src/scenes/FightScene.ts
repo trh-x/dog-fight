@@ -2,11 +2,12 @@ import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
 import { BALL_X, DIG_PULL_FRAME, DogRenderer, SIT, SLAM, drawBall, drawChicken, drawMound, drawRope, pickupFrame, throwStyle } from '../render/drawDog';
+import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
 import { DIG_TICKS, activeHitbox, currentMove, hurtboxes, isUnderground, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
-import { TICKS_PER_SECOND, U, type Difficulty, type FighterState, type GameEvent, type GameState, type MoveDef, type MoveId } from '../sim/types';
+import { TICKS_PER_SECOND, U, type Difficulty, type FighterState, type GameEvent, type GameState, type Input, type MoveDef, type MoveId } from '../sim/types';
 import type { MatchChoice } from './SelectScene';
 
 export const VIEW_W = 960;
@@ -27,7 +28,18 @@ const MOVE_LIST: [MoveId, string][] = [
   ['backSpecial', 'Back + Special'],
   ['downSpecial', 'Down + Special'],
 ];
+/** How long to have been waiting for the other player before saying so. */
+const WAIT_NOTICE_MS = 400;
 const FONT = 'Impact, "Arial Black", sans-serif';
+
+/** A match against someone on another computer. */
+export interface Online {
+  session: RollbackSession;
+  picks: [string, string];
+  /** Presses the buttons, instead of the keyboard or gamepad. */
+  read?: (s: GameState) => Input;
+  showStats?: boolean;
+}
 
 interface Particle {
   x: number;
@@ -38,6 +50,8 @@ interface Particle {
   maxLife: number;
   size: number;
   colour: number;
+  /** The effect it belongs to, if that might be taken back. */
+  effect?: number;
 }
 
 export class FightScene extends Phaser.Scene {
@@ -52,6 +66,15 @@ export class FightScene extends Phaser.Scene {
   private paused = false;
   private moveList!: Phaser.GameObjects.Container;
   private accumulator = 0;
+  private online: Online | null = null;
+  /** How long the fight has been held up waiting for the other player. */
+  private waitingMs = 0;
+  /** The effect being started, and which ones are behind the popup, shake and combo counters. */
+  private effect: number | undefined;
+  private popupEffect: number | undefined;
+  private shakeEffect: number | undefined;
+  private comboEffects: [number | undefined, number | undefined] = [undefined, undefined];
+  private stats!: Phaser.GameObjects.Text;
   private dogs!: [DogRenderer, DogRenderer];
   private dogLayers!: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics];
   /** Where each dog's teeth were last drawn, in stage pixels. */
@@ -75,7 +98,13 @@ export class FightScene extends Phaser.Scene {
   }
 
   /** Who is fighting, from the select screen. */
-  init({ picks, vsCpu, difficulty }: Partial<MatchChoice>): void {
+  init({ picks, vsCpu, difficulty, online }: Partial<MatchChoice> & { online?: Online }): void {
+    this.online = online ?? null;
+    if (online) {
+      this.picks = online.picks;
+      this.vsCpu = false;
+      return;
+    }
     if (difficulty) this.difficulty = difficulty;
     if (picks) this.picks = picks;
     if (vsCpu !== undefined) this.vsCpu = vsCpu;
@@ -102,11 +131,18 @@ export class FightScene extends Phaser.Scene {
     this.add
       .text(
         VIEW_W / 2, VIEW_H - 16,
-        'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose dogs   M Moves   R Rematch   ` Boxes',
+        this.online
+          ? 'WASD + F G H  or  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      M Moves'
+          : 'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose dogs   M Moves   R Rematch   ` Boxes',
         { fontFamily: 'system-ui, sans-serif', fontSize: 11.5, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
       .setDepth(10);
+
+    this.stats = this.add
+      .text(8, VIEW_H - 46, '', { fontFamily: 'monospace', fontSize: 11, color: '#ffffff', backgroundColor: '#1d2733', resolution: 2 })
+      .setDepth(10)
+      .setVisible(!!this.online?.showStats);
 
     setCommandHandler((code) => this.onCommand(code));
     this.newMatch();
@@ -123,9 +159,13 @@ export class FightScene extends Phaser.Scene {
   }
 
   private onCommand(code: string): void {
-    if (code === 'KeyM' || (code === 'Escape' && this.paused)) {
-      this.paused = !this.paused;
-      this.moveList.setVisible(this.paused);
+    if (code === 'KeyM' || (code === 'Escape' && this.moveList.visible)) {
+      this.moveList.setVisible(!this.moveList.visible);
+      this.paused = this.moveList.visible && !this.online; // There's no pausing someone else's fight.
+    } else if (code === 'Backquote' || code === 'IntlBackslash') {
+      this.showBoxes = !this.showBoxes;
+    } else if (this.online) {
+      // Everything else restarts or leaves the match, which one side can't do alone.
     } else if (code === 'Digit1' || code === 'Digit2') {
       this.vsCpu = code === 'Digit1';
       this.newMatch();
@@ -133,8 +173,6 @@ export class FightScene extends Phaser.Scene {
       this.scene.start('select', { picks: this.picks, vsCpu: this.vsCpu, difficulty: this.difficulty });
     } else if (code === 'KeyR') {
       this.newMatch();
-    } else if (code === 'Backquote' || code === 'IntlBackslash') {
-      this.showBoxes = !this.showBoxes;
     }
   }
 
@@ -178,6 +216,7 @@ export class FightScene extends Phaser.Scene {
   }
 
   private playerLabel(i: number): string {
+    if (this.online) return i === this.online.session.local ? 'YOU' : `P${i + 1}`;
     return i === 1 && this.vsCpu ? 'CPU' : `P${i + 1}`;
   }
 
@@ -186,12 +225,13 @@ export class FightScene extends Phaser.Scene {
     this.moveList?.destroy();
     this.moveList = this.buildMoveList();
     this.dogs[1].alt = this.picks[0] === this.picks[1];
-    this.state = createMatch({
+    this.state = this.online?.session.state ?? createMatch({
       fighters: this.picks,
       cpu: [false, this.vsCpu && this.difficulty],
       seed: Date.now() >>> 0,
     });
     this.accumulator = 0;
+    this.waitingMs = 0;
     this.particles = [];
     this.comboMs = [0, 0];
     this.popupMs = 0;
@@ -208,10 +248,17 @@ export class FightScene extends Phaser.Scene {
     }
     const dt = Math.min(delta, 100); // Don't fast-forward after the tab has been hidden.
     this.accumulator += dt;
-    while (this.accumulator >= TICK_MS) {
-      this.accumulator -= TICK_MS;
-      this.state = step(this.state, controls.read());
-      this.state.events.forEach((e) => this.onEvent(e));
+    const tickMs = TICK_MS / (this.online?.session.speed ?? 1);
+    while (this.accumulator >= tickMs) {
+      this.accumulator -= tickMs;
+      if (!this.advance()) {
+        this.accumulator = 0; // Don't rush to catch up afterwards.
+        this.waitingMs += dt;
+        break;
+      }
+      this.waitingMs = 0;
+      // These go by the present, so they aren't repeated by a replay. By the time a throw
+      // reaches its first beat it's too old to be a wrong guess.
       if (this.state.hitstop === 0) {
         this.sprayDirt();
         this.throwEffects();
@@ -222,23 +269,65 @@ export class FightScene extends Phaser.Scene {
     this.drawHud(dt);
   }
 
-  private onEvent(e: GameEvent): void {
+  /** Plays one tick. Returns false if it's held up waiting for the other player. */
+  private advance(): boolean {
+    if (!this.online) {
+      this.state = step(this.state, controls.read());
+      this.state.events.forEach((e) => this.onEvent(e, this.state));
+      return true;
+    }
+    const { session, read } = this.online;
+    // Either set of keys will do, since there's only one player here.
+    const { advanced, play, cancel } = session.tick(() => {
+      const [a, b] = controls.read();
+      return read ? read(session.state) : a | b;
+    });
+    this.state = session.state;
+    cancel.forEach((id) => this.cancelEffect(id));
+    for (const { id, event, state } of play) {
+      this.effect = id;
+      this.onEvent(event, state);
+    }
+    this.effect = undefined;
+    return advanced;
+  }
+
+  /** Takes back an effect for something that turned out not to have happened. */
+  private cancelEffect(id: number): void {
+    this.particles = this.particles.filter((p) => p.effect !== id);
+    if (this.popupEffect === id) this.popupMs = 0;
+    if (this.shakeEffect === id) this.cameras.main.shakeEffect.reset();
+    this.comboEffects.forEach((effect, side) => {
+      if (effect === id) this.comboMs[side] = 0;
+    });
+  }
+
+  private shake(ms: number, px: number): void {
+    this.cameras.main.shake(ms, px / VIEW_W, true);
+    this.shakeEffect = this.effect;
+  }
+
+  private say(text: string, x: number, y: number, ms: number): void {
+    this.popup.setText(text).setPosition(x, y);
+    this.popupMs = ms;
+    this.popupEffect = this.effect;
+  }
+
+  /** `state` is the one the event happened in, which may be slightly in the past. */
+  private onEvent(e: GameEvent, state: GameState): void {
     const x = e.x / U;
     const y = FLOOR - e.y / U;
-    const shake = (ms: number, px: number) => this.cameras.main.shake(ms, px / VIEW_W, true);
     switch (e.type) {
       case 'hit': {
         this.burst(x, y, 6 + e.strength, [0xffd34d, 0xffffff, 0xff8a3d]);
-        if (e.strength >= 9) shake(120, e.strength * 0.45);
-        if (this.state.fighters[e.target].action === 'herded') {
-          this.popup.setText('baa?').setPosition(this.state.fighters[e.target].x / U, FLOOR - 165);
-          this.popupMs = 650;
-        }
-        const hits = this.state.fighters[e.target].comboTaken;
+        if (e.strength >= 9) this.shake(120, e.strength * 0.45);
+        if (state.fighters[e.target].action === 'herded') this.say('baa?', state.fighters[e.target].x / U, FLOOR - 165, 650);
+        const hits = state.fighters[e.target].comboTaken;
         if (hits >= 2) {
           const side = e.target === 0 ? 1 : 0;
           this.combos[side].setText(`${hits} HITS!`);
           this.comboMs[side] = 1100;
+          this.comboEffects[side] = this.effect;
         }
         break;
       }
@@ -249,19 +338,16 @@ export class FightScene extends Phaser.Scene {
         this.burst(x, y, 10, [0xff5a3d, 0xffd34d]);
         break;
       case 'tech':
-        this.popup.setText('BREAK!').setPosition(x, y - 85);
-        this.popupMs = 700;
+        this.say('BREAK!', x, y - 85, 700);
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
         break;
       case 'counter':
-        this.popup.setText('GOTCHA!').setPosition(x, y - 70);
-        this.popupMs = 800;
+        this.say('GOTCHA!', x, y - 70, 800);
         break;
       case 'penned':
-        this.popup.setText('PENNED IN!').setPosition(Phaser.Math.Clamp(x, 90, VIEW_W - 90), y - 90);
-        this.popupMs = 800;
+        this.say('PENNED IN!', Phaser.Math.Clamp(x, 90, VIEW_W - 90), y - 90, 800);
         this.burst(x, y, 14, [0xd9c49a, 0xffffff]);
-        shake(150, 6);
+        this.shake(150, 6);
         break;
       case 'clash':
         this.burst(x, y, 14, [0x9fe0ff, 0xffffff]);
@@ -271,11 +357,11 @@ export class FightScene extends Phaser.Scene {
         break;
       case 'throw':
         this.burst(x, FLOOR - 10, 20, [0xd9c49a, 0xffffff]);
-        shake(220, 9);
+        this.shake(220, 9);
         break;
       case 'ko':
         this.burst(x, y - 50, 30, [0xffd34d, 0xff5a5a, 0xffffff]);
-        shake(350, 10);
+        this.shake(350, 10);
         break;
     }
   }
@@ -287,17 +373,18 @@ export class FightScene extends Phaser.Scene {
       const style = throwStyle(f);
       const thud = (ahead: number) => {
         this.burst(f.x / U + f.facing * ahead, FLOOR - 6, 18, [0xd9c49a, 0xffffff]);
-        this.cameras.main.shake(180, 8 / VIEW_W, true);
+        this.shake(180, 8);
       };
       if (style === 'sit' && f.frame === SIT.plonk) thud(-50);
       if (style === 'slam' && f.frame === SLAM.impact) thud(88);
       const bonk = [...SLAM.bonks, SLAM.impact].indexOf(f.frame);
       if (style === 'slam' && bonk >= 0) {
         const { x } = this.mouths[i];
-        this.popup
-          .setText(['squeak!', 'squeak!', 'SQUEAK!', 'SQUEEEAK!!'][bonk])
-          .setPosition(x + f.facing * (55 + (bonk % 2) * 25), FLOOR - 120 - bonk * 10);
-        this.popupMs = bonk === 3 ? 450 : 110;
+        this.say(
+          ['squeak!', 'squeak!', 'SQUEAK!', 'SQUEEEAK!!'][bonk],
+          x + f.facing * (55 + (bonk % 2) * 25), FLOOR - 120 - bonk * 10,
+          bonk === 3 ? 450 : 110,
+        );
       }
     });
   }
@@ -339,6 +426,7 @@ export class FightScene extends Phaser.Scene {
         maxLife,
         size: 3 + Math.random() * 6,
         colour: colours[i % colours.length],
+        effect: this.effect,
       });
     }
   }
@@ -496,12 +584,21 @@ export class FightScene extends Phaser.Scene {
     this.popup.setVisible(this.popupMs > 0);
     this.timer.setText(String(Math.ceil(state.roundTicks / TICKS_PER_SECOND)));
 
+    if (this.online?.showStats) {
+      const { session } = this.online;
+      const { lastRollback, worstRollback, rollbacks, stalls } = session.stats;
+      this.stats.setText(
+        ` frame ${session.frame}  replayed ${lastRollback} (most ${worstRollback})  rewinds ${rollbacks}  waits ${stalls}  lead ${session.lead.toFixed(1)} `,
+      );
+    }
     const [title, subtitle] = this.bannerText();
     this.banner.setText(title);
     this.subBanner.setText(subtitle);
   }
 
   private bannerText(): [string, string] {
+    if (this.online && this.online.session.desyncedAt !== null) return ['', 'THE TWO GAMES NO LONGER MATCH'];
+    if (this.waitingMs > WAIT_NOTICE_MS) return ['', 'WAITING FOR OPPONENT'];
     const { phase, phaseTicks, winner, fighters, round, wins } = this.state;
     const name = winner === null ? '' : getDef(fighters[winner].def).name;
     switch (phase) {
@@ -516,7 +613,7 @@ export class FightScene extends Phaser.Scene {
         return [`${name} WINS`, fighters[winner].health === getDef(fighters[winner].def).health ? 'PERFECT! WHO\'S A GOOD DOG?' : ''];
       }
       case 'matchEnd':
-        return [winner === null ? 'DRAW' : 'BEST IN SHOW', `${winner === null ? '' : `${name} ${this.playerLabel(winner)}  `}${Math.max(...wins)} - ${Math.min(...wins)}     R  REMATCH     C  CHOOSE DOGS`];
+        return [winner === null ? 'DRAW' : 'BEST IN SHOW', `${winner === null ? '' : `${name} ${this.playerLabel(winner)}  `}${Math.max(...wins)} - ${Math.min(...wins)}${this.online ? '' : '     R  REMATCH     C  CHOOSE DOGS'}`];
     }
   }
 }

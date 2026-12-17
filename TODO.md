@@ -1,7 +1,7 @@
 # To do
 
 ## Next, in order
-1. **Online play, step 1: rollback.** The plan is in [docs/online-play.md](docs/online-play.md). It needs no server, and comes before sound because sound has to cope with replayed ticks.
+1. **Judge how rollback feels**, in two windows. It's built; [docs/online-play.md](docs/online-play.md) says how to try it and what to adjust.
 2. **Sound effects**, generated in code so there are no audio files to license. The user has to judge how they sound.
    - Fighting: light and heavy hits, blocks, whooshes, throws, K.O.
    - Dogs: a different bark each, and a yelp when knocked down

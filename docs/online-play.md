@@ -1,6 +1,6 @@
 # Online play
 
-**Status:** proposed, nothing built yet.
+**Status:** step 1 (rollback) is built in `src/net/` and passes its tests. How it feels still needs a person to judge. Steps 2 and 3 are proposals.
 
 Two people play over the internet, connected directly to each other. A tiny server helps them find each other and then steps out of the way. The game stays a set of static files in a folder on the site.
 
@@ -24,14 +24,24 @@ It passes connection details between two browsers and never sees the fight. Sugg
 
 ## Build order
 
-### 1. Rollback, with no network
-Build it in `src/net/` as plain code with no Phaser and no WebRTC, behind a simple send/receive interface.
+### 1. Rollback, with no network (built)
+It lives in `src/net/` as plain code with no Phaser and no WebRTC, behind a simple send/receive interface.
 
 - Tests run two copies against each other through a fake connection with delay, jitter, loss and reordering, and check that both end up with identical states.
-- Compare a checksum of confirmed states every second or so, to catch the two sides drifting apart.
-- Effects must cope with replays. `FightScene` currently plays `state.events` as each tick runs, so a replayed hit would spark twice, and a wrong guess would spark for something that never happened. Sound has the same problem, which is why this comes before sound.
+- The two sides compare a checksum of a confirmed state every second, to catch them drifting apart.
+- Effects cope with replays through `effects.ts`: each event plays once, is taken back if it turns out not to have happened, and a K.O. waits until it's certain. Sounds should start and stop through the same two places in `FightScene`: `onEvent` and `cancelEffect`.
 
-**Done when** the tests pass at 150 ms round trip with 5% loss, and a local two-window test feels right.
+**Done when** the tests pass at 150 ms round trip with 5% loss (they do), and a local two-window test feels right (not yet judged).
+
+#### Trying it
+With `npm run dev` running, open these in two separate windows, side by side. Two tabs in one window won't work, because browsers pause hidden tabs.
+
+- `/?net=1` for the one you play
+- `/?net=2&bot=1` for the one that plays itself
+
+They pretend to have a 150 ms round trip with 5% loss. Add `&lag=40` (one way, in ms), `&jitter=5`, `&loss=0`, `&p1=bulldog` or `&p2=dachshund` to change that, the same in both. Reloading either window restarts the match. This mode isn't in the built game.
+
+The numbers to adjust are `inputDelay` (2) and `maxPrediction` (8) in `rollback.ts`. More input delay means fewer visible jumps but slower controls.
 
 ### 2. Invite links
 - "Play a friend" creates a room and a link to send. Opening the link joins it.
@@ -44,9 +54,9 @@ Build it in `src/net/` as plain code with no Phaser and no WebRTC, behind a simp
 A "Find a match" button that pairs whoever is waiting. Leave it until people are actually playing, because it only works if several are online at once.
 
 ## Things to handle
-- **Pausing and menus.** The move list pauses the fight, and `R`, `C`, `1` and `2` restart or leave it. None of those can act on one side only.
-- **Hidden tabs.** Browsers stop running the game in a background tab, so the other player would freeze. Show "waiting for opponent", then end the match after a while.
-- **Clock drift.** One side will run slightly ahead. Slow it down a little rather than letting it pile up rollbacks.
+- **Pausing and menus.** Online, the move list no longer pauses, and `R`, `C`, `1` and `2` are ignored. Rematch and leaving still need an agreed way to work.
+- **Hidden tabs.** Browsers stop running the game in a background tab, so the other player would freeze. It already shows "waiting for opponent". It still needs to end the match after a while.
+- **Clock drift.** Done: whichever side is ahead slows down slightly.
 
 ## Known limits
 - **Some pairs can't connect directly** because of their routers or office networks. A relay (TURN) server fixes that but can cost a little. Start without one and see how often it happens.
