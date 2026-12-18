@@ -64,13 +64,14 @@ export const cat: FighterDef = {
       advance: 980, rise: 720, landing: 18, knockdown: true, punish: 5,
     },
     backSpecial: {
-      name: 'Knock It Off',
-      startup: 16, active: 1, recovery: 20,
-      damage: 9, hitstun: 22, blockstun: 14, knockback: 320, hitstop: 8,
-      hitbox: { x: -16, y: -16, w: 32, h: 32 },
-      height: 'overhead',
-      // Pushed off, and down onto them.
-      projectile: { x: 70, y: 124, speed: 470, gravity: 26, bounce: 0, life: 90, breaks: true },
+      name: 'Cover It Up',
+      startup: 15, active: 1, recovery: 20,
+      damage: 10, hitstun: 22, blockstun: 14, knockback: 300, hitstop: 8,
+      hitbox: { x: -22, y: -15, w: 44, h: 30 },
+      duckTicks: 17, // Down on all fours, scraping, and up as soon as the turf goes.
+      height: 'low',
+      // Turf scraped back at them, low over the grass. It breaks up where it lands, so it only goes so far.
+      projectile: { x: 34, y: 22, speed: 640, lift: 160, gravity: 7, bounce: 0, life: 90, breaks: true },
     },
     downSpecial: {
       name: 'Hissy Fit',

@@ -91,21 +91,23 @@ export const tailSpinAngle = (frame: number, hold: number) =>
 /** Beats of the belly trap: roll over and look sweet, then all four feet at once. */
 export const BELLY_TRAP = { rolled: 9, snap: 19 };
 /**
- * Knock It Off: the mug appears by her paw, she slides it along, then lifts her paw off and
- * watches it rock while she considers it. The move's startup is the last push, when the simulation lets it go.
+ * Cover It Up: she turns her back on them and scrapes the grass back at them with her front paws, like a cat
+ * covering something up.
+ * The last scrape is the move's startup, when the simulation throws the turf. The ones before are just for show.
  */
-export const KNOCK = { appear: 4, push: [3, 9], teeter: 9 };
-/** How far ahead of her the mug is, and how far it's tipped, before it falls. */
-export function mugInReach(frame: number): { ahead: number; tilt: number } {
-  const [from, to] = KNOCK.push;
-  const t = Math.min(1, Math.max(0, (frame - from) / (to - from)));
-  const ahead = 52 + (t * t * (3 - 2 * t)) * 15; // Eased, so it doesn't jerk at either end.
-  if (frame < KNOCK.teeter) return { ahead, tilt: 0 };
-  // Rocking on the edge, a little further over each time.
-  const rocking = frame - KNOCK.teeter;
-  return { ahead, tilt: 0.12 + rocking * 0.025 + Math.sin(rocking * 1.1) * 0.13 };
+export const COVER = { scrapes: [3, 8, 15] };
+/**
+ * Where the scraping paw is, from 1 (reached out ahead) to -1 (dragged back under her), and which paw.
+ * Each scrape reaches out for 4 ticks, then drags back fast as the turf flies.
+ */
+export function coverScrape(frame: number): { paw: number; near: boolean } | null {
+  let out: { paw: number; near: boolean } | null = null;
+  COVER.scrapes.forEach((k, n) => {
+    if (frame >= k - 4 && frame < k) out = { paw: (frame - (k - 4) + 1) / 4, near: n % 2 === 1 };
+    else if (frame >= k && frame <= k + 2) out = { paw: 1 - (frame - k), near: n % 2 === 1 };
+  });
+  return out;
 }
-export const MUG_SIZE = 1.3;
 /** Beats of the scratching post: when the claws start, and when she hops over. */
 export const SCRATCH = { start: 6, hop: 26 };
 /** Beats of the slam: a few bonks with the rubber chicken, rear up, then one big whack. */
@@ -236,13 +238,19 @@ function poseFor(f: FighterState, look: Look, time: number): Pose {
         } else set({ rot: 1.15, headRot: -1.0, stretch: 10, handFX: 6, handFY: s + 46, handBX: -4, handBY: s + 40, footFX: -6, footFY: -14, footBX: -14, footBY: -18 });
         return true;
       case 'backSpecial':
-        // Up on her toes, one paw on the mug, sliding it along. Then the push, and back down.
-        if (f.frame < m.startup) {
-          const { ahead } = mugInReach(f.frame);
-          // Paw lifted off to watch it rock, then back for the last push.
-          const off = f.frame >= KNOCK.teeter && f.frame < m.startup - 2;
-          set({ stretch: 10, lean: off ? 0 : 4, headX: 2, headY: 2, handFX: ahead - (off ? 26 : 14), handFY: off ? 128 : 120, handBX: 12, handBY: s - 14 });
-        } else if (f.frame < m.startup + 6) set({ stretch: 10, lean: 10, headX: 4, handFX: 76, handFY: 116, handBX: 12, handBY: s - 14 });
+        // Back to them, on all fours with her head down, raking the grass back between her front legs.
+        // She's turned round, so here behind her is towards them.
+        if (f.frame < (m.duckTicks ?? 0)) {
+          allFours(0);
+          set({ headRot: -1.2, headX: -16, handFY: s + 14, handBY: s + 4 });
+          const scrape = coverScrape(f.frame);
+          if (scrape) {
+            // Lifted as it reaches out, then dragged back along the grass.
+            const paw = { x: 23 - Math.max(0, scrape.paw) * 8, y: s + 10 + scrape.paw * 24 };
+            if (scrape.near) set({ handFX: paw.x, handFY: paw.y });
+            else set({ handBX: paw.x, handBY: paw.y - 10 });
+          }
+        }
         return true;
       case 'downSpecial':
         // Arched, puffed up, and on tiptoe.
@@ -637,42 +645,26 @@ function backflipAngle(f: FighterState, look: Look): number | null {
 export const pickupFrame = (m: MoveDef) => m.duckTicks ?? 0;
 export const BALL_X = 54;
 
-/** Someone's tea, left out in the park. (x, y) is its middle. */
-export function drawMug(g: G, x: number, y: number, angle: number, alpha = 1): void {
-  g.save();
-  g.translateCanvas(x, y);
-  g.rotateCanvas(angle);
-  g.scaleCanvas(MUG_SIZE, MUG_SIZE);
-  if (alpha < 1) g.setAlpha(alpha);
-  g.lineStyle(8, 0x2a2e37).strokeCircle(12, 0, 7);
-  g.lineStyle(4, 0xe8483f).strokeCircle(12, 0, 7);
-  // Everything round the mug curves like the rim, so it looks like a cylinder rather than a flat card.
-  // Points along the front of the mug from x0 to x1, where a curve of the given sag meets the sides at y.
-  const curve = (x0: number, x1: number, y: number, half: number, sag: number) =>
-    Array.from({ length: 9 }, (_, i) => {
-      const px = x0 + (x1 - x0) * i / 8;
-      const t = (px + 0.5) / half;
-      return { x: px, y: y + sag * Math.sqrt(Math.max(0, 1 - t * t)) };
-    }) as Phaser.Math.Vector2[];
-  const body = (half: number, top: number, bottom: number, sag: number) =>
-    [{ x: -0.5 - half, y: top }, { x: -0.5 + half, y: top }, ...curve(-0.5 + half, -0.5 - half, bottom, half, sag)] as Phaser.Math.Vector2[];
-  g.fillStyle(0x2a2e37).fillPoints(body(13.5, -14, 11, 4), true);
-  g.fillStyle(0xe8483f).fillPoints(body(10.5, -11, 9, 3), true);
-  g.fillStyle(0xffffff).fillEllipse(-0.5, -11, 21, 6);
-  g.fillStyle(0x8a5a2e).fillEllipse(-0.5, -10.5, 16, 4);
-  // Shade down the far side.
-  g.fillStyle(0xc23a33).fillPoints([{ x: 5, y: -9 }, { x: 10, y: -9 }, ...curve(10, 5, 9, 10.5, 3)] as Phaser.Math.Vector2[], true);
-  // A band round the middle. One bold shape stays calm while the mug spins.
-  g.fillStyle(0xffffff).fillPoints([...curve(-11, 10, -1, 10.5, 3), ...curve(10, -11, 3.5, 10.5, 3)], true);
-  // The teabag's still in: its string over the rim, and the tag hanging down the side.
-  for (const [w, c] of [[3.2, 0x2a2e37], [1.4, 0xf4eedc]] as const) {
-    g.lineStyle(w, c).beginPath().moveTo(-4, -11).lineTo(-13, -13).lineTo(-16.5, -7).strokePath();
-  }
-  g.fillStyle(0x2a2e37).fillRect(-21, -7, 9, 10);
-  g.fillStyle(0xf4eedc).fillRect(-19.5, -5.5, 6, 7);
-  g.fillStyle(0x4f9a4a).fillRect(-18.5, -3.5, 4, 3);
-  g.setAlpha(1);
-  g.restore();
+/** Clumps of turf scraped up off the park: grass on top, a little earth underneath. (x, y) is its middle. */
+export function drawClods(g: G, x: number, y: number, age: number, dir: number): void {
+  // Breaking up a little as it goes.
+  const spread = 1 + age * 0.025;
+  const clods: [number, number, number][] = [[-9, 2, 8], [7, -4, 9], [1, 7, 6], [13, 6, 5], [-3, -8, 5]];
+  clods.forEach(([cx, cy, r], n) => {
+    const px = x + cx * spread * dir;
+    const py = y + cy * spread;
+    const spin = age * 0.25 * dir + n * 1.3;
+    g.fillStyle(0x2f5a2a).fillCircle(px, py, r + 2);
+    g.fillStyle(0x5da54c).fillCircle(px, py, r);
+    // The earth it came up with, on the underside as it tumbles.
+    g.fillStyle(0x7a5232).slice(px, py, r, spin + 0.4, spin + Math.PI - 0.4).fillPath();
+    // Blades sticking up from the grassy side.
+    g.lineStyle(2.5, 0x3f8a3a);
+    for (let k = -1; k <= 1; k++) {
+      const a = spin + Math.PI * 1.5 + k * 0.5;
+      g.lineBetween(px + Math.cos(a) * r * 0.5, py + Math.sin(a) * r * 0.5, px + Math.cos(a) * (r + 6), py + Math.sin(a) * (r + 6));
+    }
+  });
 }
 
 export function drawBall(g: G, x: number, y: number, spin: number): void {

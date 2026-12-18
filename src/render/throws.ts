@@ -35,6 +35,10 @@ export interface Offset {
 /** How far to draw a fighter from where the simulation has it, for throws and for running round people. */
 export function drawOffset(f: FighterState): Offset {
   if (isCircling(f)) return { dx: 0, height: 10, behind: true };
+  // Back to them, to cover them up.
+  const m = currentMove(f);
+  if (f.def === 'cat' && f.action === 'attack' && f.move === 'backSpecial' && m && f.frame < (m.duckTicks ?? 0))
+    return { dx: 0, height: 0, turned: true };
   if (f.action === 'throw' && throwStyle(f) === 'roundUp' && f.frame >= ROUND_UP.start && f.frame < ROUND_UP.stop) {
     // Laps round the victim, starting and ending where the simulation has them.
     const a = ((f.frame - ROUND_UP.start) / (ROUND_UP.stop - ROUND_UP.start)) * ROUND_UP.laps * Math.PI * 2;

@@ -255,11 +255,11 @@ function act(s: GameState, i: 0 | 1): void {
         }
         // One out at a time. Trying again early is a fake throw, as every dog knows.
         if (move.projectile && !s.projectiles.some((p) => p.owner === i)) {
-          const { x, y, speed, life } = move.projectile;
+          const { x, y, speed, lift, life } = move.projectile;
           s.projectiles.push({
             owner: i, move: f.move!, life,
             x: f.x + f.facing * x * U, y: f.y + y * U,
-            vx: f.facing * speed, vy: 0,
+            vx: f.facing * speed, vy: lift ?? 0,
           });
         }
       }

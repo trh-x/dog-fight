@@ -676,13 +676,12 @@ describe('the cat', () => {
     expect(hitAt(startup + active)).toEqual({ lost: heavy.damage + heavy.punish!, punished: true });
   });
 
-  it('knocks a mug onto people, which must be blocked standing and smashes', () => {
-    const push = tap(Btn.Left | Btn.Special);
-    // Only start blocking as it falls, as holding away before that would walk out from under it.
-    const mug = (held: number) => types(run(run(fight('cat', 'bulldog', 150), 18, push).s, 40, 0, held).events);
-    expect(mug(Btn.Right)).toEqual(['smash', 'block']);
-    expect(mug(Btn.Right | Btn.Down)).toEqual(['smash', 'hit']);
-    const missed = run(fight('cat', 'bulldog', 500), 70, push);
+  it('kicks turf low at people, which must be blocked crouching and only goes so far', () => {
+    const kick = tap(Btn.Left | Btn.Special);
+    const turf = (held: number) => types(run(run(fight('cat', 'bulldog', 150), 18, kick).s, 40, 0, held).events);
+    expect(turf(Btn.Right | Btn.Down)).toEqual(['smash', 'block']);
+    expect(turf(Btn.Right)).toEqual(['smash', 'hit']);
+    const missed = run(fight('cat', 'bulldog', 500), 70, kick);
     expect(types(missed.events)).toEqual(['smash']);
     expect(missed.s.projectiles).toEqual([]);
   });

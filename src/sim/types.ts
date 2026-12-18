@@ -112,11 +112,13 @@ export interface ProjectileDef {
   y: number;
   /** Speeds in units/tick. */
   speed: number;
+  /** Upward speed it starts with, in units/tick. */
+  lift?: number;
   gravity: number;
   bounce: number;
   /** Ticks before it disappears. */
   life: number;
-  /** Smashes when it lands, instead of bouncing. */
+  /** Breaks up when it lands, instead of bouncing. */
   breaks?: boolean;
 }
 

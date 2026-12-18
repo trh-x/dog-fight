@@ -37,7 +37,7 @@ Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy
 | Light + heavy together | Chew Toy (throw) | Tug of War (throw) | Blanket Burrito (throw) | Round Up (throw) | Belly Trap (throw) |
 | Back + light + heavy | Dig It (throws behind) | Sit! (throws behind) | Sausage Slide (throws behind) | Tail Spin (throws behind) | Scratching Post (throws behind) |
 | Special | Curly Whirl (knocks down) | Squeaky Toy Slam (long-range grab, can't be broken) | Play Dead (counter: bites back if you hit him, loses to throws) | The Eye (long-range stare that herds them away; duck or jump it) | Pounce (long leap, punishes) |
-| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) | Come By (runs round and strikes from behind) | Knock It Off (a mug that falls on them, overhead) |
+| Back + special | Tennis Ball (projectile) | Bull Rush (absorbs one hit) | Burrow (tunnels to the opponent) | Come By (runs round and strikes from behind) | Cover It Up (turf scraped back at them, low) |
 | Down + special | Sky Scamper (invincible start) | Big Bark (hits jumpers) | Full Stretch (hits jumpers) | Backflip (hits jumpers) | Hissy Fit (hits jumpers on both sides) |
 
 Hold away to block. Lows must be blocked crouching and overheads standing; anything else can be blocked either way.

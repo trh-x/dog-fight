@@ -69,7 +69,8 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
   // gap only gets one reaction, which is what makes pressing an advantage work.
   const foeMove = foe.action === 'attack' ? getDef(foe.def).moves[foe.move!] : null;
   const threat = foeMove?.drive ? 200 : 110;
-  const incoming = s.projectiles.some((p) => p.owner !== i && Math.abs(p.x - me.x) < 130 * U);
+  const shot = s.projectiles.find((p) => p.owner !== i && Math.abs(p.x - me.x) < 130 * U);
+  const incoming = shot !== undefined;
   const newAttack = skill.readsStrings && foe.action === 'attack' && foe.frame === 0;
   if ((foe.action !== 'attack' || newAttack) && !incoming) c.reacted = false;
   else if (!c.reacted && (incoming || (foe.frame >= skill.delay && gap < threat))) {
@@ -77,7 +78,7 @@ export function cpuInput(s: GameState, i: 0 | 1): Input {
     const r = roll(c);
     if (r < skill.block) {
       // Usually guesses the right height.
-      const low = foeMove?.height === 'low';
+      const low = (shot ? getDef(foe.def).moves[shot.move] : foeMove)?.height === 'low';
       c.hold = low === r < skill.blockRight ? 'crouchBack' : 'back';
       c.timer = 22;
     } else if (r < skill.block + 10) {

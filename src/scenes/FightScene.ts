@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
-import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, DogRenderer, KNOCK, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawMound, drawMug, drawRope, isPuffedUp, mugInReach, pickupFrame, throwStyle } from '../render/drawDog';
+import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, COVER, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawClods, drawMound, drawRope, isPuffedUp, pickupFrame, throwStyle } from '../render/drawDog';
 import type { RollbackSession } from '../net/rollback';
 import { drawPark } from '../render/park';
 import { drawOffset, placeVictim, type Placement } from '../render/throws';
@@ -196,7 +196,7 @@ export class FightScene extends Phaser.Scene {
           m.height === 'low' && 'low',
           m.height === 'overhead' && 'overhead',
           m.grab && (m.grab.breakable ? 'unblockable' : 'unblockable, unbreakable'),
-          m.projectile && (m.projectile.breaks ? 'falls on them' : 'projectile'),
+          m.projectile && 'projectile',
           m.counter && 'counters strikes',
           m.burrow && 'tunnels to them',
           m.drive && 'herds them away',
@@ -355,11 +355,10 @@ export class FightScene extends Phaser.Scene {
         this.burst(x, y, 8, [0xff5a3d, 0xffd34d]);
         break;
       case 'smash': {
+        // Turf breaking up, on the grass or on someone.
         const floor = e.y === 0;
-        this.burst(x, floor ? FLOOR - 8 : y, 16, [0xe8483f, 0xffffff, 0xe8483f, 0x8a5a2e]);
-        this.burst(x, floor ? FLOOR - 4 : y, 8, [0x8a5a2e, 0xb07a45]);
+        this.burst(x, floor ? FLOOR - 6 : y, 14, [0x7a5232, 0x4f9a4a, 0x9a6a42, 0x6db65a]);
         if (floor) this.puddles.push({ x, ms: 1600, effect: this.effect });
-        this.say(floor ? 'smash!' : 'clonk!', x, (floor ? FLOOR : y) - 60, 500);
         break;
       }
       case 'revive':
@@ -541,11 +540,11 @@ export class FightScene extends Phaser.Scene {
     for (const p of this.state.projectiles) {
       const def = getDef(this.state.fighters[p.owner].def).moves[p.move];
       if (def.projectile!.breaks) {
-        // Spilling as it goes.
+        // Crumbs falling off behind it.
         const age = def.projectile!.life - p.life;
-        for (let k = 1; k <= Math.min(4, age); k++)
-          g.fillStyle(0x8a5a2e).fillCircle((p.x - p.vx * k * 1.7) / U, FLOOR - (p.y - p.vy * k * 1.7 + k * k * 20) / U, 4.5 - k * 0.7);
-        drawMug(g, p.x / U, FLOOR - p.y / U, (0.36 + age * 0.13) * Math.sign(p.vx));
+        for (let k = 1; k <= Math.min(3, age); k++)
+          g.fillStyle(k === 2 ? 0x7a5232 : 0x5da54c).fillCircle((p.x - p.vx * k * 1.6) / U, FLOOR - (p.y - p.vy * k * 1.6 + k * k * 30) / U, 3.5 - k * 0.7);
+        drawClods(g, p.x / U, FLOOR - p.y / U, age, Math.sign(p.vx));
       }
       else drawBall(g, p.x / U, FLOOR - p.y / U, p.x / 2600);
     }
@@ -561,10 +560,18 @@ export class FightScene extends Phaser.Scene {
       }
       const move = currentMove(f);
       if (f.action !== 'attack' || !move) return;
-      if (this.hasBall(i) && move.projectile!.breaks) {
-        // There all along, of course. It just hadn't been noticed.
-        const { ahead, tilt } = mugInReach(f.frame);
-        drawMug(g, f.x / U + f.facing * ahead, FLOOR - 124, tilt * f.facing, Math.min(1, (f.frame + 1) / KNOCK.appear));
+      if (move.projectile?.breaks && f.frame < move.startup) {
+        // The scrapes before the real one: a spray of grass and earth that doesn't get far.
+        for (const scrape of COVER.scrapes.slice(0, -1)) {
+          const t = f.frame - scrape;
+          if (t < 0 || t >= 10) continue;
+          for (let n = 0; n < 5; n++) {
+            const reach = 14 + t * (3 + n * 1.3);
+            const rise = 18 + t * (4 - n * 0.4) - t * t * 0.55;
+            if (rise < 0) continue;
+            g.fillStyle(n === 2 ? 0x7a5232 : 0x5da54c).fillCircle(f.x / U + f.facing * (22 + reach), FLOOR - rise, 4.6 - n * 0.4);
+          }
+        }
       } else if (this.hasBall(i) && f.frame < pickupFrame(move)) drawBall(g, f.x / U + f.facing * BALL_X, FLOOR - 10, 0);
       if (f.def === 'bulldog' && f.move === 'downSpecial' && f.frame >= move.startup && f.frame < move.startup + move.active + 5) {
         // Sound waves from the bark.
