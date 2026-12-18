@@ -6,9 +6,14 @@ import { drawPark } from '../render/park';
 import { createMatch } from '../sim/step';
 import { Btn, DIFFICULTIES, type Difficulty, type FighterState, type Input } from '../sim/types';
 
+/** Against the CPU, two people on one machine, or the CPU against itself. */
+export type Mode = 'vsCpu' | 'twoPlayer' | 'cpuVsCpu';
+/** The number key for each mode, on this screen and during a fight. */
+export const MODE_KEYS: Record<string, Mode> = { Digit1: 'vsCpu', Digit2: 'twoPlayer', Digit3: 'cpuVsCpu' };
+
 export interface MatchChoice {
   picks: [string, string];
-  vsCpu: boolean;
+  mode: Mode;
   difficulty: Difficulty;
 }
 
@@ -25,9 +30,9 @@ const CARD_W = Math.min(MAX_CARD_W, (VIEW_W - 50 - (IDS.length - 1) * GAP) / IDS
 const SHRINK = CARD_W / MAX_CARD_W;
 const FONT = 'Impact, "Arial Black", sans-serif';
 
-/** Pick a dog each, or both of them when playing the CPU. */
+/** Pick a dog each, or both of them when the CPU is playing. */
 export class SelectScene extends Phaser.Scene {
-  private vsCpu = true;
+  private mode: Mode = 'vsCpu';
   private difficulty: Difficulty = 'normal';
   private cursor: [number, number] = [0, 1];
   private locked: [boolean, boolean] = [false, false];
@@ -44,10 +49,10 @@ export class SelectScene extends Phaser.Scene {
     super('select');
   }
 
-  init({ picks, vsCpu, difficulty }: Partial<MatchChoice>): void {
+  init({ picks, mode, difficulty }: Partial<MatchChoice>): void {
     if (difficulty) this.difficulty = difficulty;
     if (picks) this.cursor = [IDS.indexOf(picks[0]), IDS.indexOf(picks[1])];
-    if (vsCpu !== undefined) this.vsCpu = vsCpu;
+    if (mode) this.mode = mode;
     this.locked = [false, false];
     this.startIn = 0;
   }
@@ -76,6 +81,11 @@ export class SelectScene extends Phaser.Scene {
     setCommandHandler((code) => this.onCommand(code));
   }
 
+  /** P1 chooses both dogs, one after the other. */
+  private get oneChooser(): boolean {
+    return this.mode !== 'twoPlayer';
+  }
+
   private text(x: number, y: number, str: string, size: number, color = '#ffffff', fontFamily = FONT) {
     return this.add
       .text(x, y, str, {
@@ -86,14 +96,14 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private onCommand(code: string): void {
-    if (code === 'Digit1' || code === 'Digit2') {
-      this.vsCpu = code === 'Digit1';
+    if (MODE_KEYS[code]) {
+      this.mode = MODE_KEYS[code];
       this.locked = [false, false];
       this.startIn = 0;
     } else if (code === 'Enter' || code === 'Space') {
-      this.choose(this.vsCpu && this.locked[0] ? 1 : 0);
+      this.choose(this.oneChooser && this.locked[0] ? 1 : 0);
     } else if (code === 'Escape' || code === 'Backspace') {
-      this.locked = this.vsCpu && this.locked[1] ? [true, false] : [false, false];
+      this.locked = this.oneChooser && this.locked[1] ? [true, false] : [false, false];
       this.startIn = 0;
     }
   }
@@ -106,7 +116,7 @@ export class SelectScene extends Phaser.Scene {
 
   private handleInput(): void {
     const now = controls.read();
-    if (this.vsCpu && this.startIn <= 0) {
+    if (this.oneChooser && this.startIn <= 0) {
       const pressed = now[0] & ~this.previous[0];
       const change = (pressed & Btn.Up ? 1 : 0) - (pressed & Btn.Down ? 1 : 0);
       const index = DIFFICULTIES.indexOf(this.difficulty) + change;
@@ -114,9 +124,9 @@ export class SelectScene extends Phaser.Scene {
     }
     for (const player of [0, 1] as const) {
       const pressed = now[player] & ~this.previous[player];
-      // Against the CPU, P1 chooses their own dog and then the opponent.
-      const slot = this.vsCpu ? (this.locked[0] ? 1 : 0) : player;
-      if ((this.vsCpu && player === 1) || this.locked[slot]) continue;
+      // When the CPU plays, P1 chooses the first dog and then the second.
+      const slot = this.oneChooser ? (this.locked[0] ? 1 : 0) : player;
+      if ((this.oneChooser && player === 1) || this.locked[slot]) continue;
       const move = (pressed & Btn.Right ? 1 : 0) - (pressed & Btn.Left ? 1 : 0);
       this.cursor[slot] = (this.cursor[slot] + move + IDS.length) % IDS.length;
       if (pressed & (Btn.Light | Btn.Heavy | Btn.Special | Btn.Throw)) this.choose(slot);
@@ -126,7 +136,7 @@ export class SelectScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     this.handleInput();
-    const shown = ([0, 1] as const).filter((slot) => !this.vsCpu || slot === 0 || this.locked[0]);
+    const shown = ([0, 1] as const).filter((slot) => !this.oneChooser || slot === 0 || this.locked[0]);
 
     const g = this.frames.clear();
     this.cards.forEach(({ dog, state, x }, i) => {
@@ -145,26 +155,33 @@ export class SelectScene extends Phaser.Scene {
       g.lineStyle(this.locked[slot] ? 7 : 4, COLOURS[slot], this.locked[slot] ? 1 : 0.65 + Math.sin(time / 150) * 0.35);
       g.strokeRoundedRect(x - CARD_W / 2 - 5 + inset, CARD_Y - 5 + inset, CARD_W + 10 - inset * 2, CARD_H + 10 - inset * 2, 18);
       this.tags[slot]
-        .setText(slot === 0 ? 'P1' : this.vsCpu ? 'CPU' : 'P2')
+        .setText({ vsCpu: ['P1', 'CPU'], twoPlayer: ['P1', 'P2'], cpuVsCpu: ['CPU 1', 'CPU 2'] }[this.mode][slot])
         .setPosition(x + (slot === 0 ? -80 : 80) * SHRINK, CARD_Y + 26)
         .setVisible(true);
     }
 
     this.title.setText(
-      this.startIn > 0 ? 'HERE WE GO!' : this.vsCpu && this.locked[0] ? 'CHOOSE YOUR OPPONENT' : this.vsCpu ? 'CHOOSE YOUR FIGHTER' : 'CHOOSE YOUR FIGHTERS',
+      this.startIn > 0
+        ? 'HERE WE GO!'
+        : {
+          vsCpu: this.locked[0] ? 'CHOOSE YOUR OPPONENT' : 'CHOOSE YOUR FIGHTER',
+          twoPlayer: 'CHOOSE YOUR FIGHTERS',
+          cpuVsCpu: this.locked[0] ? 'CHOOSE CPU 2' : 'CHOOSE CPU 1',
+        }[this.mode],
     );
     this.level
-      .setVisible(this.vsCpu)
+      .setVisible(this.oneChooser)
       .setText(`CPU: ${this.difficulty.toUpperCase()}`)
       .setColor({ easy: '#8fe08a', normal: '#ffd34d', hard: '#ff7a5c' }[this.difficulty]);
+    const modes = (['vsCpu', 'twoPlayer', 'cpuVsCpu'] as const)
+      .map((m, n) => `${n + 1}  ${{ vsCpu: 'vs CPU', twoPlayer: 'Two players', cpuVsCpu: 'CPU vs CPU' }[m]}${m === this.mode ? '  (selected)' : ''}`)
+      .join('      ');
     this.help.setText(
-      this.vsCpu
-        ? 'A / D  Move      F  Choose      W / S  Difficulty      Esc  Back            1  vs CPU  (selected)      2  Two players'
-        : 'P1: A / D, F to choose      P2: Arrows, J to choose      Esc  Back            1  vs CPU      2  Two players  (selected)',
+      `${this.oneChooser ? 'A / D  Move      F  Choose      W / S  Difficulty' : 'P1: A / D, F to choose      P2: Arrows, J to choose'}      Esc  Back            ${modes}`,
     );
 
     if (this.startIn > 0 && (this.startIn -= delta) <= 0) {
-      const choice: MatchChoice = { picks: [IDS[this.cursor[0]], IDS[this.cursor[1]]], vsCpu: this.vsCpu, difficulty: this.difficulty };
+      const choice: MatchChoice = { picks: [IDS[this.cursor[0]], IDS[this.cursor[1]]], mode: this.mode, difficulty: this.difficulty };
       this.scene.start('fight', choice);
     }
   }

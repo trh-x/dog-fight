@@ -21,8 +21,8 @@ Run `npm run build`, then upload the contents of `dist/` to any folder on a stat
 | P2 | Arrows | J / K / L |
 
 Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
-`M` move list (pauses), On the select screen, move left and right and press an attack button to choose. Against the CPU, up and down set the difficulty: easy, normal or hard.
-`C` choose fighters, `1` vs CPU, `2` two players, `R` rematch, `` ` `` show hitboxes.
+`M` move list (pauses), On the select screen, move left and right and press an attack button to choose. Against the CPU, up and down set the difficulty: easy, normal or hard. In CPU vs CPU, P1 picks both dogs and the CPU plays both, starting a new match after each one ends.
+`C` choose fighters, `1` vs CPU, `2` two players, `3` CPU vs CPU, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves
 

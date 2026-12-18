@@ -8,11 +8,13 @@ import { drawOffset, placeVictim, type Placement } from '../render/throws';
 import { DIG_TICKS, activeHitbox, currentMove, hurtboxes, isUnderground, projectileBox, type WorldBox } from '../sim/combat';
 import { WINS_NEEDED, createMatch, step } from '../sim/step';
 import { TICKS_PER_SECOND, U, type Difficulty, type FighterState, type GameEvent, type GameState, type Input, type MoveDef, type MoveId } from '../sim/types';
-import type { MatchChoice } from './SelectScene';
+import { MODE_KEYS, type MatchChoice, type Mode } from './SelectScene';
 
 export const VIEW_W = 960;
 export const VIEW_H = 540;
 const FLOOR = 455;
+/** How long the result of a CPU vs CPU match stays up before the next one starts. */
+const REMATCH_TICKS = 300;
 const TICK_MS = 1000 / TICKS_PER_SECOND;
 const BAR_W = 370;
 const MOVE_LIST: [MoveId, string][] = [
@@ -57,7 +59,7 @@ interface Particle {
 export class FightScene extends Phaser.Scene {
   /** The simulation state being shown. Everything else here is presentation only. */
   state!: GameState;
-  private vsCpu = true;
+  private mode: Mode = 'vsCpu';
   private difficulty: Difficulty = 'normal';
   /** Who P1 and P2 (or the CPU) are playing as. */
   private picks: [string, string] = ['cockapoo', 'bulldog'];
@@ -100,16 +102,16 @@ export class FightScene extends Phaser.Scene {
   }
 
   /** Who is fighting, from the select screen. */
-  init({ picks, vsCpu, difficulty, online }: Partial<MatchChoice> & { online?: Online }): void {
+  init({ picks, mode, difficulty, online }: Partial<MatchChoice> & { online?: Online }): void {
     this.online = online ?? null;
     if (online) {
       this.picks = online.picks;
-      this.vsCpu = false;
+      this.mode = 'twoPlayer';
       return;
     }
     if (difficulty) this.difficulty = difficulty;
     if (picks) this.picks = picks;
-    if (vsCpu !== undefined) this.vsCpu = vsCpu;
+    if (mode) this.mode = mode;
   }
 
   create(): void {
@@ -168,11 +170,11 @@ export class FightScene extends Phaser.Scene {
       this.showBoxes = !this.showBoxes;
     } else if (this.online) {
       // Everything else restarts or leaves the match, which one side can't do alone.
-    } else if (code === 'Digit1' || code === 'Digit2') {
-      this.vsCpu = code === 'Digit1';
+    } else if (MODE_KEYS[code]) {
+      this.mode = MODE_KEYS[code];
       this.newMatch();
     } else if (code === 'KeyC') {
-      this.scene.start('select', { picks: this.picks, vsCpu: this.vsCpu, difficulty: this.difficulty });
+      this.scene.start('select', { picks: this.picks, mode: this.mode, difficulty: this.difficulty });
     } else if (code === 'KeyR') {
       this.newMatch();
     }
@@ -220,7 +222,12 @@ export class FightScene extends Phaser.Scene {
 
   private playerLabel(i: number): string {
     if (this.online) return i === this.online.session.local ? 'YOU' : `P${i + 1}`;
-    return i === 1 && this.vsCpu ? 'CPU' : `P${i + 1}`;
+    if (this.mode === 'cpuVsCpu') return `CPU ${i + 1}`;
+    return this.isCpu(i) ? 'CPU' : `P${i + 1}`;
+  }
+
+  private isCpu(i: number): boolean {
+    return this.mode === 'cpuVsCpu' || (this.mode === 'vsCpu' && i === 1);
   }
 
   private newMatch(): void {
@@ -230,7 +237,7 @@ export class FightScene extends Phaser.Scene {
     this.dogs[1].alt = this.picks[0] === this.picks[1];
     this.state = this.online?.session.state ?? createMatch({
       fighters: this.picks,
-      cpu: [false, this.vsCpu && this.difficulty],
+      cpu: [this.isCpu(0) && this.difficulty, this.isCpu(1) && this.difficulty],
       seed: Date.now() >>> 0,
     });
     this.accumulator = 0;
@@ -241,7 +248,7 @@ export class FightScene extends Phaser.Scene {
     this.popupMs = 0;
     this.trail = [1, 1];
     this.names.forEach((t, i) => {
-      t.setText(`${getDef(this.state.fighters[i].def).name}  ${this.playerLabel(i)}${i === 1 && this.vsCpu ? ` (${this.difficulty.toUpperCase()})` : ''}`);
+      t.setText(`${getDef(this.state.fighters[i].def).name}  ${this.playerLabel(i)}${this.isCpu(i) ? ` (${this.difficulty.toUpperCase()})` : ''}`);
     });
   }
 
@@ -269,6 +276,8 @@ export class FightScene extends Phaser.Scene {
         this.throwEffects();
       }
     }
+    // Watching the CPU play itself: after a while on the result, go again.
+    if (this.mode === 'cpuVsCpu' && !this.online && this.state.phase === 'matchEnd' && this.state.phaseTicks >= REMATCH_TICKS) this.newMatch();
     this.drawFighters(time, dt);
     this.drawEffects(dt);
     this.drawHud(dt);

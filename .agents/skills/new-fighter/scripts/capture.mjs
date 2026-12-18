@@ -101,7 +101,7 @@ try {
       up: (codes) => codes.forEach((c) => key('keyup', c)),
       start(picks, gap, boxes) {
         const active = game.scene.isActive('fight') ? 'fight' : 'select';
-        game.scene.getScene(active).scene.start('fight', { picks, vsCpu: false });
+        game.scene.getScene(active).scene.start('fight', { picks, mode: 'twoPlayer' });
         this.tick(2);
         const scene = this.scene();
         scene.showBoxes = boxes;
