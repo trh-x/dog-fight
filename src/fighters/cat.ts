@@ -65,10 +65,10 @@ export const cat: FighterDef = {
     },
     backSpecial: {
       name: 'Cover It Up',
-      startup: 15, active: 1, recovery: 20,
+      startup: 15, active: 1, recovery: 17,
       damage: 10, hitstun: 22, blockstun: 14, knockback: 300, hitstop: 8,
       hitbox: { x: -22, y: -15, w: 44, h: 30 },
-      duckTicks: 17, // Down on all fours, scraping, and up as soon as the turf goes.
+      duckTicks: 17, // Down on all fours scraping, until just after the turf goes.
       height: 'low',
       // Turf scraped back at them, low over the grass. It breaks up where it lands, so it only goes so far.
       projectile: { x: 34, y: 22, speed: 640, lift: 160, gravity: 7, bounce: 0, life: 90, breaks: true },
