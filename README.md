@@ -22,7 +22,7 @@ Run `npm run build`, then upload the contents of `dist/` to any folder on a stat
 
 Double-tap left or right to dash. Gamepads: A jumps, X / Y / B are light / heavy / special, RB throws.
 `M` move list (pauses), On the select screen, move left and right and press an attack button to choose. Against the CPU, up and down set the difficulty: easy, normal or hard. In CPU vs CPU, P1 picks both dogs and the CPU plays both, starting a new match after each one ends.
-`C` choose fighters, `1` vs CPU, `2` two players, `3` CPU vs CPU, `R` rematch, `` ` `` show hitboxes.
+`V` sound on or off, `C` choose fighters, `1` vs CPU, `2` two players, `3` CPU vs CPU, `R` rematch, `` ` `` show hitboxes.
 
 ## Moves
 
@@ -56,6 +56,7 @@ Combos: light > heavy > special (Cockapoo, Border Collie and Tabby Cat), light >
 - `src/net/`: rollback for online play, with no real network yet. See [docs/online-play.md](docs/online-play.md).
 - `src/fighters/`: one data file per fighter.
 - `src/scenes/`, `src/render/`: draw the state. They never change it.
+- `src/audio/`: makes every sound in code, so there are no audio files. `sounds.ts` is the catalogue and `cues.ts` decides what plays when. With `npm run dev` running, `/sounds.html` plays each one by itself.
 
 ## Adding a fighter
 

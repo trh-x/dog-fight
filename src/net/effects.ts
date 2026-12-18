@@ -19,7 +19,10 @@ const SAME_WITHIN = 4;
 const WAITS: GameEvent['type'][] = ['ko', 'revive'];
 
 const sameKind = (a: GameEvent, b: GameEvent) =>
-  a.type === b.type && ('target' in a ? a.target : null) === ('target' in b ? b.target : null);
+  a.type === b.type &&
+  ('target' in a ? a.target : null) === ('target' in b ? b.target : null) &&
+  ('who' in a ? a.who : null) === ('who' in b ? b.who : null) &&
+  ('move' in a ? a.move : null) === ('move' in b ? b.move : null);
 
 /**
  * Turns the events of a simulation that keeps rewinding into effects that each play once.

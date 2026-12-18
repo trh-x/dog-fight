@@ -1,6 +1,6 @@
 # Online play
 
-**Status:** step 1 (rollback) is built in `src/net/` and passes its tests. How it feels still needs a person to judge. Steps 2 and 3 are proposals.
+**Status:** step 1 (rollback) is built in `src/net/` and passes its tests. It feels fine to the user in two windows. Steps 2 and 3 are proposals.
 
 Two people play over the internet, connected directly to each other. A tiny server helps them find each other and then steps out of the way. The game stays a set of static files in a folder on the site.
 
@@ -29,9 +29,9 @@ It lives in `src/net/` as plain code with no Phaser and no WebRTC, behind a simp
 
 - Tests run two copies against each other through a fake connection with delay, jitter, loss and reordering, and check that both end up with identical states.
 - The two sides compare a checksum of a confirmed state every second, to catch them drifting apart.
-- Effects cope with replays through `effects.ts`: each event plays once, is taken back if it turns out not to have happened, and a K.O. waits until it's certain. Sounds should start and stop through the same two places in `FightScene`: `onEvent` and `cancelEffect`.
+- Effects cope with replays through `effects.ts`: each event plays once, is taken back if it turns out not to have happened, and a K.O. waits until it's certain. Sounds start and stop through the same two places in `FightScene`: `onEvent` and `cancelEffect`.
 
-**Done when** the tests pass at 150 ms round trip with 5% loss (they do), and a local two-window test feels right (not yet judged).
+**Done when** the tests pass at 150 ms round trip with 5% loss (they do), and a local two-window test feels right (it does).
 
 #### Trying it
 With `npm run dev` running, open these in two separate windows, side by side. Two tabs in one window won't work, because browsers pause hidden tabs.

@@ -11,6 +11,7 @@ const game = new Phaser.Game({
   height: VIEW_H * 2,
   backgroundColor: '#8fd0ee',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  audio: { noAudio: true }, // Sounds are made in src/audio, without Phaser.
   scene: [SelectScene, FightScene],
 });
 

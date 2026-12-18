@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { FIGHTERS } from '../src/fighters';
 import { STAGE_WIDTH } from '../src/sim/combat';
 import { MAX_ROUNDS, createMatch, step } from '../src/sim/step';
-import { Btn, U, type Difficulty, type GameState, type MoveId } from '../src/sim/types';
+import { Btn, U, type Difficulty, type GameEvent, type GameState, type MoveId } from '../src/sim/types';
 
 /** Every fighter against every other, both ways round. */
 const IDS = Object.keys(FIGHTERS);
 const PAIRS = IDS.flatMap((a) => IDS.filter((b) => b !== a).map((b) => [a, b]));
+
+/** What came of the fighting this tick, leaving out events that only say who moved. */
+const MOTION: GameEvent['type'][] = ['start', 'swing', 'jump', 'dash', 'land', 'fall', 'bounce', 'celebrate', 'fight', 'timeUp', 'matchEnd'];
+const outcomes = (s: GameState) => s.events.filter((e) => !MOTION.includes(e.type));
 
 /** A match already in the fight phase with the fighters `gap` pixels apart, centre to centre. */
 function fight(p1 = 'cockapoo', p2 = 'bulldog', gap = 90): GameState {
@@ -21,7 +25,7 @@ function run(s: GameState, ticks: number, p1: number | ((t: number, s: GameState
   const events = [];
   for (let t = 0; t < ticks; t++) {
     s = step(s, [typeof p1 === 'function' ? p1(t, s) : p1, p2]);
-    events.push(...s.events);
+    events.push(...outcomes(s));
   }
   return { s, events };
 }
@@ -105,7 +109,7 @@ describe('combat', () => {
         const f = s.fighters[0];
         const next = f.hasHit && f.move && s.hitstop === 0 ? (order[f.move] ?? 0) : 0;
         s = step(s, [next, types.length ? Btn.Right : 0]);
-        types.push(...s.events.map((e) => e.type));
+        types.push(...outcomes(s).map((e) => e.type));
       }
       expect(types, `gap ${gap}`).toEqual(['hit', 'hit', 'hit']);
     }
@@ -177,7 +181,7 @@ describe('directional moves', () => {
       const seen: string[] = [];
       for (let t = 1; t < 12; t++) {
         s = step(s, [0, t === ballAt ? Btn.Right | Btn.Special : 0]);
-        seen.push(...types(s.events));
+        seen.push(...types(outcomes(s)));
       }
       return seen;
     };
@@ -200,7 +204,7 @@ describe('directional moves', () => {
     const seen: string[] = [];
     for (let t = 0; t < 40; t++) {
       s = step(s, [0, t === 5 ? Btn.Heavy : 0]);
-      seen.push(...types(s.events));
+      seen.push(...types(outcomes(s)));
     }
     expect(seen.slice(0, 2)).toEqual(['armour', 'hit']);
   });
@@ -271,7 +275,7 @@ describe('throws', () => {
         if (t === 0) inputs[thrower] = THROW;
         if (t === breakAt) inputs[1 - thrower] = THROW;
         s = step(s, inputs);
-        seen.push(...types(s.events));
+        seen.push(...types(outcomes(s)));
       }
       return { seen, health: s.fighters[1 - thrower].health };
     };
@@ -289,7 +293,7 @@ describe('throws', () => {
       const seen: string[] = [];
       for (let t = 0; t < 50; t++) {
         s = step(s, [held | (t === 10 ? Btn.Throw : 0), t === 0 ? Btn.Throw : 0]);
-        seen.push(...types(s.events));
+        seen.push(...types(outcomes(s)));
       }
       expect(seen).toEqual(['grab', 'tech']);
     }
@@ -300,7 +304,7 @@ describe('throws', () => {
     const seen: string[] = [];
     for (let t = 0; t < 60; t++) {
       s = step(s, [t === 0 ? Btn.Special : 0, t === 13 ? THROW : 0]);
-      seen.push(...types(s.events));
+      seen.push(...types(outcomes(s)));
     }
     expect(seen).toEqual(['grab', 'throw']);
   });
@@ -423,7 +427,7 @@ describe('counter', () => {
     const seen: string[] = [];
     for (let t = 0; t < 110; t++) {
       s = step(s, [t === 0 ? Btn.Special : 0, t === at ? input : 0]);
-      seen.push(...types(s.events));
+      seen.push(...types(outcomes(s)));
     }
     return { seen, health: s.fighters.map((f) => f.health) };
   };
@@ -448,7 +452,7 @@ describe('counter', () => {
     for (let t = 0; t < 14; t++) {
       if (t === 10) s.projectiles = [{ owner: 1, move: 'backSpecial', x: s.fighters[0].x + 600, y: 5000, vx: -620, vy: 0, life: 50 }];
       s = step(s, [t === 0 ? Btn.Special : 0, t === 6 ? Btn.Light : 0]);
-      seen.push(...types(s.events));
+      seen.push(...types(outcomes(s)));
     }
     expect(seen).toEqual(['counter', 'hit', 'block']);
     expect(s.fighters[0].health).toBe(FIGHTERS.dachshund.health);
@@ -480,7 +484,7 @@ describe('burrow', () => {
       const seen: string[] = [];
       for (let t = 0; t < 43; t++) {
         s = step(s, [dig(t), t >= from && t < to && t % 2 ? Btn.Light : 0]);
-        seen.push(...types(s.events));
+        seen.push(...types(outcomes(s)));
       }
       return seen;
     };
@@ -489,7 +493,7 @@ describe('burrow', () => {
     const seen: string[] = [];
     for (let t = 0; t < 110; t++) {
       s = step(s, [dig(t), t >= 34 && t < 40 ? Btn.Up | Btn.Right : 0]);
-      seen.push(...types(s.events));
+      seen.push(...types(outcomes(s)));
     }
     expect(seen).toEqual([]);
   });
@@ -743,7 +747,7 @@ describe('combos', () => {
             const f = s.fighters[0];
             const next = f.move === from && f.hasHit && s.hitstop === 0 ? INPUTS[to]! : 0;
             s = step(s, [next, seen.length ? guard : 0]);
-            seen.push(...s.events.map((e) => e.type));
+            seen.push(...outcomes(s).map((e) => e.type));
           }
           expect(seen, `against ${foe}, ${extra} apart`).toEqual(['hit', 'hit']);
         }

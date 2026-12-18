@@ -7,6 +7,7 @@ A 2D fighting game set in a dogs' park, where other animals have started to turn
 - `src/sim/` is a pure, deterministic function of state and inputs: integers only, and no Phaser, clock or `Math.random`. That's what makes fights testable and lets online play rewind and replay them.
 - Online, a tick can be replayed or turn out never to have happened. Start effects (and sounds) from `onEvent` in `FightScene`, and stop them in `cancelEffect`.
 - `src/scenes/` and `src/render/` draw the state and never change it.
+- Sounds follow events, so if the simulation knows something happened, give it a `GameEvent`. Only beats that are purely acted out, like the bonks of the rubber chicken, go by the frame (`beatSounds` in `src/audio/cues.ts`).
 - Fighters are data. Give a new mechanic its own option in `MoveDef` rather than checking for a fighter's id in the simulation.
 
 ## Design taste
@@ -26,6 +27,7 @@ These come from the user's reactions, and apply to changing a move as much as ad
 - `npm test` and `npm run build` (which also type-checks).
 - **Anything visual:** `node .agents/skills/new-fighter/scripts/capture.mjs <fighter>` makes contact sheets of every move. Look at them. They're still frames, so speed and feel are for the user to judge.
 - **Anything that affects balance:** `node .agents/skills/new-fighter/scripts/balance.mjs` plays 600 CPU matches per pairing. Fewer is misleading. Check every pairing, because helping a fighter in one match-up can break another, and aim for 40 to 60%. It shows how the CPU plays, not people.
+- **Anything audible:** `node .agents/skills/new-fighter/scripts/sounds.mjs` measures every sound, to catch silence, clipping and one being far louder than the rest. How they sound is for the user to judge, at `/sounds.html`.
 - The user often has a dev server running. Leave it alone; Vite refuses to start a second one for the same project, and the capture script doesn't need one.
 
 ## Working here

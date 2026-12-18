@@ -298,12 +298,12 @@ describe('effects', () => {
       a.tick(() => (t === 0 ? Btn.Light : 0)).play.forEach((e) => seen.push(e.event.type));
       b.tick(() => Btn.Right);
     }
-    expect(seen).toEqual(['hit']);
+    expect(seen).toEqual(['start', 'swing', 'hit']);
     held.forEach((d) => ends[0].onMessage!(d));
     const r = a.tick(() => 0);
     r.play.forEach((e) => seen.push(e.event.type));
     cancelled += r.cancel.length;
-    expect(seen).toEqual(['hit', 'block']);
+    expect(seen).toEqual(['start', 'swing', 'hit', 'block']);
     expect(cancelled).toBe(1);
     expect(a.state.fighters[1].health).toBe(FIGHTERS.bulldog.health);
   });

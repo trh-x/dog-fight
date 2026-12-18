@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { sound } from '../audio/player';
 import { FIGHTERS } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
 import { DogRenderer } from '../render/drawDog';
@@ -98,11 +99,13 @@ export class SelectScene extends Phaser.Scene {
   private onCommand(code: string): void {
     if (MODE_KEYS[code]) {
       this.mode = MODE_KEYS[code];
+      sound.play('menuMove');
       this.locked = [false, false];
       this.startIn = 0;
     } else if (code === 'Enter' || code === 'Space') {
       this.choose(this.oneChooser && this.locked[0] ? 1 : 0);
     } else if (code === 'Escape' || code === 'Backspace') {
+      if (this.locked[0] || this.locked[1]) sound.play('menuBack');
       this.locked = this.oneChooser && this.locked[1] ? [true, false] : [false, false];
       this.startIn = 0;
     }
@@ -111,6 +114,8 @@ export class SelectScene extends Phaser.Scene {
   private choose(slot: 0 | 1): void {
     if (this.locked[slot]) return;
     this.locked[slot] = true;
+    sound.play('menuChoose');
+    sound.play(`bark:${IDS[this.cursor[slot]]}`, { pan: slot === 0 ? -1 : 1 });
     if (this.locked[0] && this.locked[1]) this.startIn = 650;
   }
 
@@ -120,7 +125,9 @@ export class SelectScene extends Phaser.Scene {
       const pressed = now[0] & ~this.previous[0];
       const change = (pressed & Btn.Up ? 1 : 0) - (pressed & Btn.Down ? 1 : 0);
       const index = DIFFICULTIES.indexOf(this.difficulty) + change;
-      this.difficulty = DIFFICULTIES[Phaser.Math.Clamp(index, 0, DIFFICULTIES.length - 1)];
+      const next = DIFFICULTIES[Phaser.Math.Clamp(index, 0, DIFFICULTIES.length - 1)];
+      if (next !== this.difficulty) sound.play('menuMove');
+      this.difficulty = next;
     }
     for (const player of [0, 1] as const) {
       const pressed = now[player] & ~this.previous[player];
@@ -128,6 +135,7 @@ export class SelectScene extends Phaser.Scene {
       const slot = this.oneChooser ? (this.locked[0] ? 1 : 0) : player;
       if ((this.oneChooser && player === 1) || this.locked[slot]) continue;
       const move = (pressed & Btn.Right ? 1 : 0) - (pressed & Btn.Left ? 1 : 0);
+      if (move !== 0) sound.play('menuMove');
       this.cursor[slot] = (this.cursor[slot] + move + IDS.length) % IDS.length;
       if (pressed & (Btn.Light | Btn.Heavy | Btn.Special | Btn.Throw)) this.choose(slot);
     }
@@ -177,7 +185,7 @@ export class SelectScene extends Phaser.Scene {
       .map((m, n) => `${n + 1}  ${{ vsCpu: 'vs CPU', twoPlayer: 'Two players', cpuVsCpu: 'CPU vs CPU' }[m]}${m === this.mode ? '  (selected)' : ''}`)
       .join('      ');
     this.help.setText(
-      `${this.oneChooser ? 'A / D  Move      F  Choose      W / S  Difficulty' : 'P1: A / D, F to choose      P2: Arrows, J to choose'}      Esc  Back            ${modes}`,
+      `${this.oneChooser ? 'A / D  Move      F  Choose      W / S  Difficulty' : 'P1: A / D, F to choose      P2: Arrows, J to choose'}      Esc  Back      V  Sound (${sound.muted ? 'off' : 'on'})            ${modes}`,
     );
 
     if (this.startIn > 0 && (this.startIn -= delta) <= 0) {

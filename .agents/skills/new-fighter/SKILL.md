@@ -57,6 +57,10 @@ At minimum: an entry in `LOOKS`, one in `ALT_COLOURS` (used when both players pi
 
 For a human, write a separate renderer rather than bending this one. It needs the same `draw` interface and `mouth` as `DogRenderer`, and has to work as a *victim* of every dog's throws, which position people by the scruff of the neck.
 
+### Give it a voice
+
+Add a `bark` and a `yelp` to `VOICES` in `src/audio/sounds.ts`; a test fails without them. Swings, hits, throws and existing mechanics already have sounds. A new mechanic or throw style needs an entry in `src/audio/cues.ts`. Run `scripts/sounds.mjs` to check the levels sit with the others, and tell the user that only they can judge how it sounds.
+
 ## 4. Test and balance
 
 ```

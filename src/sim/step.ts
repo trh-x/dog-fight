@@ -247,6 +247,7 @@ function act(s: GameState, i: 0 | 1): void {
         break;
       }
       if (f.frame === move.startup) {
+        s.events.push({ type: 'swing', x: f.x, y: f.y, who: i, move: f.move! });
         if (move.rise) {
           f.y = 1;
           f.vy = move.rise;
@@ -335,9 +336,16 @@ function act(s: GameState, i: 0 | 1): void {
     case 'win':
       break;
   }
+
+  if (f.frame > 0) return;
+  const at = { x: f.x, y: f.y, who: i };
+  if (f.action === 'attack') s.events.push({ type: 'start', ...at, move: f.move! });
+  if (f.action === 'jump' && f.y === 1) s.events.push({ type: 'jump', ...at }); // Any higher is the end of an air attack.
+  if (f.action === 'dash' || f.action === 'backdash') s.events.push({ type: 'dash', ...at });
 }
 
-function move(f: FighterState): void {
+function move(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
   f.x += f.vx + f.push;
   f.push = Math.sign(f.push) * Math.max(0, Math.abs(f.push) - FRICTION);
   if (f.y > 0) {
@@ -351,6 +359,9 @@ function move(f: FighterState): void {
         const lag = f.move ? getDef(f.def).moves[f.move].landing : undefined;
         setAction(f, 'land');
         f.stun = lag ?? LAND_TICKS;
+        s.events.push({ type: 'land', x: f.x, y: 0, who: i });
+      } else if (f.action === 'knockdown' || f.action === 'ko') {
+        s.events.push({ type: 'fall', x: f.x, y: 0, who: i });
       }
     }
   }
@@ -371,6 +382,7 @@ function moveProjectiles(s: GameState): void {
     } else if (p.y <= radius) {
       p.y = radius;
       p.vy = bounce;
+      s.events.push({ type: 'bounce', x: p.x, y: p.y, who: p.owner });
     }
   }
   s.projectiles = s.projectiles.filter((p) => p.life > 0 && p.x > 0 && p.x < STAGE_WIDTH);
@@ -445,6 +457,7 @@ function checkRoundOver(s: GameState): void {
   if (--s.roundTicks <= 0) {
     // Compare by share of health left, since fighters have different totals.
     const diff = a.health * getDef(b.def).health - b.health * getDef(a.def).health;
+    s.events.push({ type: 'timeUp', x: STAGE_WIDTH / 2, y: 0 });
     endRound(s, diff === 0 ? null : diff > 0 ? 0 : 1);
   }
 }
@@ -454,10 +467,14 @@ function advancePhase(s: GameState): void {
   if (s.phase === 'intro' && s.phaseTicks >= INTRO_TICKS) {
     s.phase = 'fight';
     s.phaseTicks = 0;
+    s.events.push({ type: 'fight', x: STAGE_WIDTH / 2, y: 0 });
   } else if (s.phase === 'roundEnd' || s.phase === 'matchEnd') {
     if (s.winner !== null) {
       const w = s.fighters[s.winner];
-      if (s.phaseTicks > 40 && w.action === 'idle') setAction(w, 'win');
+      if (s.phaseTicks > 40 && w.action === 'idle') {
+        setAction(w, 'win');
+        s.events.push({ type: 'celebrate', x: w.x, y: w.y, who: s.winner });
+      }
     }
     if (s.phase === 'roundEnd' && s.phaseTicks >= ROUND_END_TICKS) {
       const [p, q] = s.wins;
@@ -465,6 +482,7 @@ function advancePhase(s: GameState): void {
         s.phase = 'matchEnd';
         s.phaseTicks = 0;
         s.winner = p === q ? null : p > q ? 0 : 1;
+        s.events.push({ type: 'matchEnd', x: STAGE_WIDTH / 2, y: 0 });
       } else {
         s.round++;
         s.phase = 'intro';
@@ -501,8 +519,8 @@ export function step(prev: GameState, inputs: readonly [Input, Input]): GameStat
   checkThrowBreak(s);
   act(s, 0);
   act(s, 1);
-  move(s.fighters[0]);
-  move(s.fighters[1]);
+  move(s, 0);
+  move(s, 1);
   separate(s);
   moveProjectiles(s);
   if (s.phase === 'fight') {

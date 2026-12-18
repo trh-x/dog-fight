@@ -1,19 +1,13 @@
 # To do
 
 ## Next, in order
-1. **Judge how rollback feels**, in two windows. It's built; [docs/online-play.md](docs/online-play.md) says how to try it and what to adjust.
-2. **Sound effects**, generated in code so there are no audio files to license. The user has to judge how they sound.
-   - Fighting: light and heavy hits, blocks, whooshes, throws, K.O.
-   - Dogs: a different bark each, and a yelp when knocked down
-   - Props: chicken squeaks, ball bounces, digging
-   - Match: round bell, winner's jingle, menu clicks
-   - A mute key that remembers the choice
-3. **Online play, step 2: invite links.** Needs a small server.
-4. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
-5. **The squirrel.** The cat is built. All the fighter ideas are in [docs/fighters.md](docs/fighters.md).
-6. **Ladder mode:** a run of CPU fights that get harder, with a boss at the end.
-7. **Bosses:** the honey badger, the rhino, then the lion. Only the CPU plays them.
-8. **More dogs, and humans**, if wanted. Humans need their own renderer, and can have arm grabs to themselves. The dog catcher could be a boss.
+1. **Judge the sound effects** by ear. They're built, but have only been measured, never listened to. `/sounds.html` plays each one; change them in `src/audio/sounds.ts`.
+2. **Online play, step 2: invite links.** Needs a small server.
+3. **Play it with other people**, to settle the questions below. Sharing a keyboard works today, so this needn't wait. Uploading it to the site would help; see Deploying in the README.
+4. **The squirrel.** The cat is built. All the fighter ideas are in [docs/fighters.md](docs/fighters.md).
+5. **Ladder mode:** a run of CPU fights that get harder, with a boss at the end.
+6. **Bosses:** the honey badger, the rhino, then the lion. Only the CPU plays them.
+7. **More dogs, and humans**, if wanted. Humans need their own renderer, and can have arm grabs to themselves. The dog catcher could be a boss.
 
 ## Judge by playing
 - Do Bull Rush and the Tennis Ball feel fair?

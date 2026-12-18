@@ -1,4 +1,6 @@
 import * as Phaser from 'phaser';
+import { beatSounds, eventSounds, panAt } from '../audio/cues';
+import { sound } from '../audio/player';
 import { getDef } from '../fighters';
 import { controls, setCommandHandler } from '../input/controls';
 import { BALL_X, BELLY_TRAP, DIG_PULL_FRAME, COVER, DogRenderer, SCRATCH, SIT, SLAM, drawBall, drawChicken, drawClods, drawMound, drawRope, isPuffedUp, pickupFrame, throwStyle } from '../render/drawDog';
@@ -76,6 +78,7 @@ export class FightScene extends Phaser.Scene {
   private popupEffect: number | undefined;
   private shakeEffect: number | undefined;
   private comboEffects: [number | undefined, number | undefined] = [undefined, undefined];
+  private help!: Phaser.GameObjects.Text;
   private stats!: Phaser.GameObjects.Text;
   private dogs!: [DogRenderer, DogRenderer];
   private dogLayers!: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics];
@@ -132,12 +135,9 @@ export class FightScene extends Phaser.Scene {
       this.label(40, 125, 34, '#ffd34d'),
       this.label(VIEW_W - 40, 125, 34, '#ffd34d').setOrigin(1, 0),
     ];
-    this.add
+    this.help = this.add
       .text(
-        VIEW_W / 2, VIEW_H - 16,
-        this.online
-          ? 'WASD + F G H  or  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      M Moves'
-          : 'P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose fighters   M Moves   R Rematch   ` Boxes',
+        VIEW_W / 2, VIEW_H - 16, '',
         { fontFamily: 'system-ui, sans-serif', fontSize: 11.5, color: '#ffffff', resolution: 2 },
       )
       .setOrigin(0.5)
@@ -178,6 +178,13 @@ export class FightScene extends Phaser.Scene {
     } else if (code === 'KeyR') {
       this.newMatch();
     }
+  }
+
+  private helpText(): string {
+    const audio = `V Sound (${sound.muted ? 'off' : 'on'})`;
+    return this.online
+      ? `WASD + F G H  or  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      M Moves   ${audio}`
+      : `P1  WASD + F G H      P2  Arrows + J K L      F+G / J+K = throw      away = block      double-tap = dash      C Choose fighters   M Moves   R Rematch   ${audio}   \` Boxes`;
   }
 
   private buildMoveList(): Phaser.GameObjects.Container {
@@ -231,6 +238,7 @@ export class FightScene extends Phaser.Scene {
   }
 
   private newMatch(): void {
+    sound.stopAll();
     this.paused = false;
     this.moveList?.destroy();
     this.moveList = this.buildMoveList();
@@ -253,6 +261,7 @@ export class FightScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    this.help.setText(this.helpText());
     if (this.paused) {
       controls.read(); // Discard presses made while paused.
       return;
@@ -274,6 +283,7 @@ export class FightScene extends Phaser.Scene {
         this.sprayDirt();
         this.shedFur();
         this.throwEffects();
+        for (const f of this.state.fighters) for (const name of beatSounds(f)) sound.play(name, { pan: panAt(f.x) });
       }
     }
     // Watching the CPU play itself: after a while on the result, go again.
@@ -308,6 +318,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Takes back an effect for something that turned out not to have happened. */
   private cancelEffect(id: number): void {
+    sound.cancel(id);
     this.particles = this.particles.filter((p) => p.effect !== id);
     this.puddles = this.puddles.filter((p) => p.effect !== id);
     if (this.popupEffect === id) this.popupMs = 0;
@@ -330,6 +341,7 @@ export class FightScene extends Phaser.Scene {
 
   /** `state` is the one the event happened in, which may be slightly in the past. */
   private onEvent(e: GameEvent, state: GameState): void {
+    for (const name of eventSounds(e, state)) sound.play(name, { pan: panAt(e.x), effect: this.effect });
     const x = e.x / U;
     const y = FLOOR - e.y / U;
     switch (e.type) {

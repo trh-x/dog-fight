@@ -232,7 +232,13 @@ export interface CpuState {
 
 export type GameEvent =
   | { type: 'hit' | 'block' | 'armour'; x: number; y: number; target: 0 | 1; strength: number }
-  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter' | 'penned' | 'punish' | 'smash' | 'revive'; x: number; y: number };
+  | { type: 'grab' | 'throw' | 'tech' | 'ko' | 'clash' | 'counter' | 'penned' | 'punish' | 'smash' | 'revive'; x: number; y: number }
+  /** A move beginning, and the moment it can connect, whether or not it does. */
+  | { type: 'start' | 'swing'; x: number; y: number; who: 0 | 1; move: MoveId }
+  /** `land` is on their feet and `fall` is not. `celebrate` is for winning a round. */
+  | { type: 'jump' | 'dash' | 'land' | 'fall' | 'bounce' | 'celebrate'; x: number; y: number; who: 0 | 1 }
+  /** The round getting going, running out of time, and the whole match being over. */
+  | { type: 'fight' | 'timeUp' | 'matchEnd'; x: number; y: number };
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 
@@ -249,6 +255,6 @@ export interface GameState {
   fighters: [FighterState, FighterState];
   projectiles: Projectile[];
   cpu: [CpuState | null, CpuState | null];
-  /** Things that happened this tick, for effects and (later) sound. */
+  /** Things that happened this tick, for effects and sound. */
   events: GameEvent[];
 }
