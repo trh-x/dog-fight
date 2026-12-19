@@ -57,6 +57,13 @@ describe('sounds', () => {
     expect(Object.keys(VOICES).sort()).toEqual(Object.keys(FIGHTERS).sort());
   });
 
+  it('whooshes only when a swing misses, and by its own move', () => {
+    expect(listen(fight('cockapoo', 'bulldog', 400), 40, first(Btn.Heavy)).sounds).toEqual(['whoosh:cockapoo.heavy']);
+    expect(listen(fight('cockapoo', 'bulldog', 80), 40, first(Btn.Heavy)).sounds).toEqual(['hitHeavy']);
+    expect(listen(fight('cockapoo', 'bulldog', 400), 40, first(Btn.Light)).sounds).toEqual(['flick']);
+    expect(listen(fight('cockapoo', 'bulldog', 80), 40, first(Btn.Light)).sounds).toEqual(['hitLight']);
+  });
+
   it('makes the thrown one yelp, not the thrower', () => {
     const { sounds } = listen(fight('cockapoo', 'cat', 75), 100, first(Btn.Throw));
     expect(sounds.filter((n) => n.startsWith('yelp'))).toEqual(['yelp:cat']);

@@ -1,11 +1,11 @@
-import { perform, type SoundName } from './sounds';
-import { Synth } from './synth';
+import { STEADY, perform, type SoundName } from './sounds';
+import { Synth, type Variation } from './synth';
 
 const VOLUME = 0.5;
 /** Sounds sit this far towards their side of the stage, so that fights near an edge aren't in one ear. */
 const PAN_WIDTH = 0.55;
-/** How much the pitch varies each time, so that repeated hits don't sound mechanical. */
-const VARIATION = 0.05;
+/** How far each playing strays from the last, as a share, so that repeated sounds aren't mechanical. */
+const STRAY: Variation = { pitch: 0.05, length: 0.12, gain: 0.15, brightness: 0.18 };
 const FADE = 0.02;
 const REMEMBER = 'dog-fight-muted';
 
@@ -20,6 +20,11 @@ export interface PlayOptions {
   /** From -1 (left) to 1 (right). */
   pan?: number;
   effect?: number;
+}
+
+function variation(): Variation {
+  const stray = (by: number) => 1 + (Math.random() * 2 - 1) * by;
+  return { pitch: stray(STRAY.pitch), length: stray(STRAY.length), gain: stray(STRAY.gain), brightness: stray(STRAY.brightness) };
 }
 
 /** The volume and limiter that everything goes through. */
@@ -60,7 +65,7 @@ class SoundPlayer {
     });
     const out = new GainNode(ctx);
     out.connect(new StereoPannerNode(ctx, { pan: pan * PAN_WIDTH })).connect(this.master);
-    const synth = new Synth(ctx, out, ctx.currentTime, 1 + (Math.random() * 2 - 1) * VARIATION);
+    const synth = new Synth(ctx, out, ctx.currentTime, STEADY.includes(name) ? undefined : variation());
     perform(name, synth);
     this.playing.push({ synth, out, effect });
   }

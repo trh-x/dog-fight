@@ -16,8 +16,8 @@ function startSound(move: MoveDef): SoundName | null {
   return null;
 }
 
-/** The noise of a move reaching the point where it can connect. */
-function swingSound(id: MoveId, move: MoveDef, fighter: string, fake: boolean): SoundName | null {
+/** The noise of a move reaching the point where it can connect. `missed` is whether it has yet to touch anyone. */
+function swingSound(id: MoveId, move: MoveDef, fighter: string, fake: boolean, missed: boolean): SoundName | null {
   if (move.counter) return null;
   if (move.projectile?.breaks) return 'turf';
   if (move.projectile && !fake) return 'ballThrow';
@@ -26,8 +26,15 @@ function swingSound(id: MoveId, move: MoveDef, fighter: string, fake: boolean): 
   if (fighter === 'bulldog' && id === 'downSpecial') return 'bigBark';
   if (fighter === 'cat' && id === 'downSpecial') return 'hiss';
   if (move.rise) return 'leap';
-  return move.hitstop >= HEAVY_HITSTOP && !move.grab ? 'whooshHeavy' : 'whooshLight';
+  // The hit says it all if there is one, so a whoosh means an opening.
+  if (!missed) return null;
+  if (move.grab) return 'whooshLight';
+  return move.hitstop >= HEAVY_HITSTOP ? `whoosh:${fighter}.${id}` : 'flick';
 }
+
+/** Whether a fighter's attack touched the other one on this very tick. */
+const connected = (who: 0 | 1, state: GameState) =>
+  state.events.some((e) => ('target' in e ? e.target !== who : e.type === 'grab' || e.type === 'tech' || e.type === 'counter'));
 
 /** What an event sounds like. `state` is the one it happened in. */
 export function eventSounds(e: GameEvent, state: GameState): SoundName[] {
@@ -53,7 +60,7 @@ export function eventSounds(e: GameEvent, state: GameState): SoundName[] {
     }
     case 'swing': {
       const fake = !state.projectiles.some((p) => p.owner === e.who);
-      const sound = swingSound(e.move, getDef(def).moves[e.move], def, fake);
+      const sound = swingSound(e.move, getDef(def).moves[e.move], def, fake, !connected(e.who, state));
       return sound ? [sound] : [];
     }
     case 'bounce': return ['ballBounce'];

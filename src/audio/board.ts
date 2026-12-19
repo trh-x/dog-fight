@@ -2,12 +2,14 @@
 import { FIGHTERS } from '../fighters';
 import { createOutput, sound } from './player';
 import { EFFECT_NAMES, perform, type SoundName } from './sounds';
+import type { MoveId } from '../sim/types';
 import { Synth } from './synth';
 
 const ids = Object.keys(FIGHTERS);
 const groups: [string, SoundName[]][] = [
   ['Barks', ids.map((id): SoundName => `bark:${id}`)],
   ['Knocked down', ids.map((id): SoundName => `yelp:${id}`)],
+  ['Missed swings', ids.flatMap((id) => (['heavy', 'crouchHeavy', 'airHeavy'] as const).map((move): SoundName => `whoosh:${id}.${move}`))],
   ['Everything else', EFFECT_NAMES],
 ];
 
@@ -17,7 +19,8 @@ for (const [title, names] of groups) {
   document.body.append(heading);
   for (const name of names) {
     const button = document.createElement('button');
-    button.textContent = name.replace(/^\w+:/, '');
+    const [fighter, move] = name.replace(/^\w+:/, '').split('.');
+    button.textContent = move ? FIGHTERS[fighter].moves[move as MoveId].name : fighter;
     button.onclick = () => {
       sound.stopAll();
       sound.play(name);

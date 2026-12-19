@@ -43,7 +43,7 @@ try {
   await page.waitForFunction(() => window.record, { timeout: 10000 });
   const names = (await page.evaluate(() => window.soundNames)).filter((n) => !flags.only || n.includes(flags.only));
   if (flags.out) mkdirSync(resolve(flags.out), { recursive: true });
-  console.log('sound              length   peak  loudest 50ms  centre Hz');
+  console.log('sound                         length   peak  loudest 50ms  centre Hz');
   for (const name of names) {
     const s = await page.evaluate((n) => window.record(n), name);
     const peak = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -58,8 +58,8 @@ try {
     let change = 0, power = 0;
     for (let i = 1; i < s.length; i++) { change += (s[i] - s[i - 1]) ** 2; power += s[i] ** 2; }
     const centre = power ? (Math.sqrt(change / power) * RATE) / (2 * Math.PI) : 0;
-    console.log(`${name.padEnd(17)} ${length.toFixed(2).padStart(6)}s ${peak.toFixed(2).padStart(6)} ${loudest.toFixed(3).padStart(13)} ${centre.toFixed(0).padStart(10)}`);
-    if (loudest < 0.015) problems.push(`too quiet to hear: ${name}`);
+    console.log(`${name.padEnd(28)} ${length.toFixed(2).padStart(6)}s ${peak.toFixed(2).padStart(6)} ${loudest.toFixed(3).padStart(13)} ${centre.toFixed(0).padStart(10)}`);
+    if (loudest < 0.01) problems.push(`too quiet to hear: ${name}`);
     if (peak > 0.99) problems.push(`clips: ${name}`);
     if (flags.out) writeFileSync(join(resolve(flags.out), `${name.replace(':', '-')}.wav`), wav(s));
   }

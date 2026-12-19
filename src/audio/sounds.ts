@@ -1,3 +1,5 @@
+import { getDef } from '../fighters';
+import type { MoveId } from '../sim/types';
 import type { Synth } from './synth';
 
 /** How a fighter sounds. Pitches are in Hz. */
@@ -94,7 +96,25 @@ function notes(s: Synth, tune: [hz: number, at: number, length: number][], gain:
   }
 }
 
-/** Every sound that isn't a voice. */
+/** A missed swing, shaped by the move: slow ones are deeper and longer. */
+function whoosh(s: Synth, fighter: string, id: MoveId): void {
+  const { startup, height } = getDef(fighter).moves[id];
+  // From 0 for a quick swish to 1 for a big lumbering swing.
+  const weight = Math.min(1, Math.max(0, (startup - 8) / 6));
+  const length = 0.13 + weight * 0.13;
+  const hz = 2000 - weight * 1250;
+  if (id.startsWith('air')) {
+    s.noise({ hz: [2200, 3600, 2600], length: 0.16, gain: 0.14, q: 0.8, attack: 0.07 });
+  } else if (height === 'low') {
+    // Through the grass: lower, with blades flicking past.
+    s.noise({ hz: [hz * 0.35, hz * 0.6, hz * 0.4], length, gain: 0.26, q: 1.2, attack: length * 0.35 });
+    [0.2, 0.4, 0.55, 0.75].forEach((t) => s.noise({ hz: [4600 - t * 2000], length: 0.025, gain: 0.12, q: 2.5, at: length * t, attack: 0.008 }));
+  } else {
+    s.noise({ hz: [hz * 0.4, hz, hz * 0.5], length, gain: 0.26 + weight * 0.1, q: 1.6, attack: length * 0.4 });
+  }
+}
+
+/** Every other sound. */
 const EFFECTS = {
   // Fighting
   hitLight: (s: Synth) => {
@@ -118,6 +138,9 @@ const EFFECTS = {
     s.noise({ hz: [3000, 1200], length: 0.08, gain: 0.6 });
     s.tone({ wave: 'triangle', hz: [900, 1500], length: 0.1, gain: 0.35 });
   },
+  // A missed light attack: barely there, since there are so many.
+  flick: (s: Synth) => s.noise({ hz: [1500, 2600], length: 0.06, gain: 0.2, q: 1.2, attack: 0.02 }),
+  // Someone being swung about.
   whooshLight: (s: Synth) => s.noise({ hz: [900, 2200, 1300], length: 0.1, gain: 0.3, q: 1.6, attack: 0.035 }),
   whooshHeavy: (s: Synth) => s.noise({ hz: [350, 1300, 600], length: 0.2, gain: 0.32, q: 1.5, attack: 0.07 }),
   grab: (s: Synth) => {
@@ -229,14 +252,20 @@ const EFFECTS = {
   menuBack: (s: Synth) => notes(s, [[587, 0, 0.06], [392, 0.06, 0.1]], 0.13),
 };
 
-/** A voice is written as `bark:cat` or `yelp:bulldog`. */
-export type SoundName = keyof typeof EFFECTS | `${'bark' | 'yelp'}:${string}`;
+/** A voice is written as `bark:cat` or `yelp:bulldog`, and a swing as `whoosh:cat.heavy`. */
+export type SoundName = keyof typeof EFFECTS | `${'bark' | 'yelp' | 'whoosh'}:${string}`;
 
 export const EFFECT_NAMES = Object.keys(EFFECTS) as (keyof typeof EFFECTS)[];
+
+/** Tunes, and bells, which shouldn't wander off key. */
+export const STEADY: SoundName[] = ['bell', 'timeUp', 'jingle', 'draw', 'spareLife', 'menuMove', 'menuChoose', 'menuBack'];
 
 /** Sets a sound up to play. */
 export function perform(name: SoundName, s: Synth): void {
   const [kind, id] = name.split(':');
   if (kind === 'bark' || kind === 'yelp') voice(id)[kind](s);
-  else EFFECTS[name as keyof typeof EFFECTS](s);
+  else if (kind === 'whoosh') {
+    const [fighter, move] = id.split('.');
+    whoosh(s, fighter, move as MoveId);
+  } else EFFECTS[name as keyof typeof EFFECTS](s);
 }

@@ -46,6 +46,17 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
+/** How one playing differs from the next. Each multiplies what the sound asks for. */
+export interface Variation {
+  pitch: number;
+  length: number;
+  gain: number;
+  /** The pitch of noise, on top of the above. */
+  brightness: number;
+}
+
+const AS_WRITTEN: Variation = { pitch: 1, length: 1, gain: 1, brightness: 1 };
+
 /** One playing of one sound. */
 export class Synth {
   /** When the last part of it finishes. */
@@ -56,14 +67,14 @@ export class Synth {
     private ctx: BaseAudioContext,
     private out: AudioNode,
     private start: number,
-    /** Multiplies every pitch. */
-    private pitch = 1,
+    private vary = AS_WRITTEN,
   ) {
     this.end = start;
   }
 
   tone({ wave = 'sine', hz, length, gain, at = 0, attack = 0.004, mouth, q = 5, lowpass, wobble }: Tone): void {
-    const t = this.start + at;
+    length *= this.vary.length;
+    const t = this.start + at * this.vary.length;
     const osc = this.ctx.createOscillator();
     osc.type = wave;
     this.glide(osc.frequency, hz, t, length);
@@ -71,7 +82,7 @@ export class Synth {
       const lfo = this.ctx.createOscillator();
       const depth = this.ctx.createGain();
       lfo.frequency.value = wobble[0];
-      depth.gain.value = hz[0] * this.pitch * wobble[1];
+      depth.gain.value = hz[0] * this.vary.pitch * wobble[1];
       lfo.connect(depth).connect(osc.frequency);
       this.run(lfo, t, length);
     }
@@ -93,14 +104,15 @@ export class Synth {
   }
 
   noise({ filter = 'bandpass', hz, q = 1, length, gain, at = 0, attack = 0.002 }: Noise): void {
-    const t = this.start + at;
+    length *= this.vary.length;
+    const t = this.start + at * this.vary.length;
     const source = this.ctx.createBufferSource();
     source.buffer = noiseBuffer(this.ctx);
     source.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = filter;
     f.Q.value = q;
-    this.glide(f.frequency, hz, t, length);
+    this.glide(f.frequency, hz.map((p) => p * this.vary.brightness), t, length);
     source.connect(f).connect(this.envelope(t, length, gain * NOISE_BOOST, attack));
     this.run(source, t, length, Math.random());
   }
@@ -111,12 +123,13 @@ export class Synth {
   }
 
   private glide(param: AudioParam, points: number[], t: number, length: number): void {
-    param.setValueAtTime(points[0] * this.pitch, t);
+    param.setValueAtTime(points[0] * this.vary.pitch, t);
     points.slice(1).forEach((p, i) =>
-      param.exponentialRampToValueAtTime(p * this.pitch, t + (length * (i + 1)) / (points.length - 1)));
+      param.exponentialRampToValueAtTime(p * this.vary.pitch, t + (length * (i + 1)) / (points.length - 1)));
   }
 
   private envelope(t: number, length: number, gain: number, attack: number): GainNode {
+    gain *= this.vary.gain;
     const amp = this.ctx.createGain();
     amp.gain.setValueAtTime(SILENCE, t);
     amp.gain.exponentialRampToValueAtTime(gain, t + Math.min(attack, length * 0.5));
